@@ -30,7 +30,7 @@ const mobileController = {
     } catch (error) {
       return res.status(401).json({
         success: false,
-        message: error.message || 'Matricule ou mot de passe incorrect.',
+        message: error.message,
       });
     }
   },

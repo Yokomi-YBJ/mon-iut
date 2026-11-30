@@ -271,7 +271,7 @@ async function initDatabase() {
       logger.info('Parcours insérés.');
     }
 
-    // Insertion des matières si vide
+    // Insertion des matières DUT (S3/S4) si vide
     const [existingMatieres] = await connection.query('SELECT COUNT(*) as count FROM matieres');
     if (existingMatieres[0].count === 0) {
       await connection.query(`
@@ -295,7 +295,28 @@ async function initDatabase() {
         (17, 'MAT 441', 'Probabilité et statistique', 'S4'),
         (18, 'IFT 442', 'Langages formels et automates', 'S4');
       `);
-      logger.info('Matières insérées.');
+      logger.info('Matières DUT (S3/S4) insérées.');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // NOUVEAU : Matières LICENCE (S5/S6) pour le parcours GLO
+    // ─────────────────────────────────────────────────────────────
+    const [existingMatieresLicence] = await connection.query(
+      "SELECT COUNT(*) as count FROM matieres WHERE semestre IN ('S5','S6')"
+    );
+    if (existingMatieresLicence[0].count === 0) {
+      await connection.query(`
+        INSERT INTO matieres (id, code_matiere, nom_matiere, semestre) VALUES
+        (19, 'IFT 511', 'Génie Logiciel Avancé', 'S5'),
+        (20, 'IFT 521', 'Bases de données avancées', 'S5'),
+        (21, 'IFT 531', 'Développement Mobile', 'S5'),
+        (22, 'IFT 541', 'Sécurité des Systèmes d''Information', 'S5'),
+        (23, 'MAT 551', 'Mathématiques pour l''Informatique', 'S5'),
+        (24, 'IFT 611', 'Intelligence Artificielle et Machine Learning', 'S6'),
+        (25, 'IFT 621', 'Cloud Computing et DevOps', 'S6'),
+        (26, 'IFT 631', 'Projet de Fin d''Études (PFE)', 'S6');
+      `);
+      logger.info('Matières LICENCE (S5/S6) insérées.');
     }
 
     // Insertion d'étudiants de test si vide
@@ -312,6 +333,51 @@ async function initDatabase() {
         (3, 'Talla', 'Fabrice', '25GLO77IU', ?, 8, '1', 2, 1);
       `, [p1, p2, p3]);
       logger.info('Étudiants insérés avec hachage bcrypt (24GLO01IU, 22GLO, 25GLO77IU).');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // NOUVEAU : Notes de l'étudiant Yokomi Beyea Josaphat (id = 4, LICENCE GLO)
+    // ─────────────────────────────────────────────────────────────
+    // On vérifie que l'étudiant existe avant d'insérer ses notes
+    // (Yokomi est créé via l'interface admin, pas dans le seed)
+    const [yokomiRows] = await connection.query(
+      "SELECT id FROM etudiants WHERE matricule = '24GLO77IU' LIMIT 1"
+    );
+
+    if (yokomiRows.length > 0) {
+      const yokomiId = yokomiRows[0].id;
+
+      const [existingNotesYokomi] = await connection.query(
+        'SELECT COUNT(*) as count FROM notes WHERE id_etudiant = ?',
+        [yokomiId]
+      );
+
+      if (existingNotesYokomi[0].count === 0) {
+        await connection.query(
+          `
+          INSERT INTO notes (id_etudiant, id_matiere, note_cc, note_tp, note_synthese, semestre) VALUES
+          (?, 19, 14.50, 15.00, 14.75, 'S5'),
+          (?, 20, 13.00, 14.00, 13.50, 'S5'),
+          (?, 21, 15.50, 16.00, 15.75, 'S5'),
+          (?, 22, 12.00, 13.00, 12.50, 'S5'),
+          (?, 23, 11.00, 12.00, 11.50, 'S5'),
+          (?, 24, 14.00, 15.00, NULL,  'S6'),
+          (?, 25, 13.50, NULL,  NULL,  'S6');
+          `,
+          [yokomiId, yokomiId, yokomiId, yokomiId, yokomiId, yokomiId, yokomiId]
+        );
+        logger.info(
+          `Notes de Yokomi Beyea Josaphat (id=${yokomiId}, matricule 24GLO77IU) insérées : 5 matières S5 + 2 matières S6 (partiel).`
+        );
+      } else {
+        logger.info(
+          `Notes de Yokomi (id=${yokomiId}) déjà présentes — seed ignoré.`
+        );
+      }
+    } else {
+      logger.warn(
+        "Étudiant 24GLO77IU introuvable — seed des notes de Yokomi ignoré (créez-le d'abord via l'interface admin)."
+      );
     }
 
     logger.info('Initialisation et amorçage de la base de données terminés avec succès !');

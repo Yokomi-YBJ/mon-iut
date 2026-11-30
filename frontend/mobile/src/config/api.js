@@ -7,20 +7,24 @@
 const IS_PRODUCTION = false;
 
 // URL de base de l'API Backend Express.js
-// - En local avec émulateur Android : 10.0.2.2:5000/api
-// - En local sur machine / simulateur iOS : localhost:5000/api
-// - En local sur appareil physique via Wi-Fi : remplacer par l'IP de votre machine (ex: 192.168.1.50:5000/api)
-// - En production : URL Render
-const API_BASE_URL = 'http://192.168.126.88:5000/api';
-const PROD_API_HOST = 'https://mon-iut-api.onrender.com/api';
+// - Téléphone physique (même WiFi que le PC) : IP du PC
+// - Émulateur Android (Android Studio)         : 10.0.2.2
+// - Simulateur iOS                             : localhost
+const LOCAL_API_HOST = 'http://192.168.169.88:5000';
 
-//export const API_BASE_URL = IS_PRODUCTION ? PROD_API_HOST : LOCAL_API_HOST;
+const PROD_API_HOST = 'https://mon-iut-api.onrender.com';
+
+// ⚠️ EXPORT NOMMÉ — indispensable pour `import { API_BASE_URL } from '...'`
+export const API_BASE_URL = IS_PRODUCTION
+  ? `${PROD_API_HOST}/api`
+  : `${LOCAL_API_HOST}/api`;
 
 export const API_ENDPOINTS = {
   // Authentification
   login: `${API_BASE_URL}/mobile/login`,
   refresh: `${API_BASE_URL}/auth/refresh`,
   me: `${API_BASE_URL}/auth/me`,
+  logout: `${API_BASE_URL}/auth/logout`,
 
   // Ressources Étudiant
   edt: `${API_BASE_URL}/mobile/edt`,
@@ -32,12 +36,8 @@ export const API_ENDPOINTS = {
   updatePassword: `${API_BASE_URL}/mobile/update-password`,
 
   // Racine pour le téléchargement de fichiers statiques
-  fileBase: IS_PRODUCTION
-    ? 'https://mon-iut-api.onrender.com/'
-    : 'http://10.0.2.2:5000/',
+  // ⚠️ Doit pointer vers le MÊME hôte que l'API
+  fileBase: IS_PRODUCTION ? `${PROD_API_HOST}/` : `${LOCAL_API_HOST}/`,
 };
 
-export default {
-  API_BASE_URL,
-  API_ENDPOINTS,
-};
+export default { API_BASE_URL, API_ENDPOINTS };
