@@ -1,717 +1,924 @@
-# Mon IUT - Documentation Complète du Projet
+# Mon IUT - Plateforme de Gestion Académique & Administrative Unifiée
 
-Ce document est la documentation de référence du projet Mon IUT. Il regroupe la présentation générale, l'architecture technique, la structure de la base de données, la liste des endpoints API, le fonctionnement du frontend mobile et des interfaces web, ainsi que les procédures d'installation. L'objectif est de permettre à n'importe quel développeur de comprendre le projet et de commencer à travailler dessus rapidement.
-
----
-
-## Table des matières
-
-1. [Présentation générale du projet](#1-présentation-générale-du-projet)
-2. [Vue d'ensemble de l'architecture](#2-vue-densemble-de-larchitecture)
-3. [Structure des dossiers](#3-structure-des-dossiers)
-4. [Base de données](#4-base-de-données)
-5. [Backend PHP - Fonctionnement général](#5-backend-php---fonctionnement-général)
-6. [Backend PHP - Liste des endpoints API](#6-backend-php---liste-des-endpoints-api)
-7. [Interfaces web (Admin, Enseignant, Responsable pédagogique)](#7-interfaces-web-admin-enseignant-responsable-pédagogique)
-8. [Application mobile (React Native / Expo)](#8-application-mobile-react-native--expo)
-9. [Authentification et sessions](#9-authentification-et-sessions)
-10. [Installation et mise en route](#10-installation-et-mise-en-route)
-11. [Configuration réseau entre le mobile et le backend](#11-configuration-réseau-entre-le-mobile-et-le-backend)
-12. [Problèmes connus et dette technique](#12-problèmes-connus-et-dette-technique)
-13. [Bonnes pratiques pour contribuer](#13-bonnes-pratiques-pour-contribuer)
-14. [Glossaire](#14-glossaire)
+Documentation technique et fonctionnelle de référence pour le projet **Mon IUT** (Version 2.0).
+Ce document regroupe la présentation générale, l'architecture logicielle full-stack, la structure relationnelle de la base de données, la spécification complète des endpoints de l'API, le fonctionnement des interfaces web et mobile, les règles de sécurité, ainsi que les procédures d'installation locale et de déploiement en production.
 
 ---
 
-## 1. Présentation générale du projet
+## Table des Matières
 
-### 1.1 Qu'est-ce que Mon IUT
-
-Mon IUT est une plateforme numérique destinée à l'IUT de Ngaoundéré, au Cameroun. Le projet a deux parties principales :
-
-- Une application mobile utilisée par les étudiants.
-- Un backend web en PHP qui sert à la fois d'API pour l'application mobile et d'interface d'administration pour le personnel (administrateurs, enseignants, responsables pédagogiques).
-
-### 1.2 Le problème résolu
-
-Avant cette application, les informations étaient dispersées : emplois du temps papier, notes affichées sur des tableaux physiques, communiqués envoyé via whatsapp. Mon IUT centralise toutes ces informations dans une seule application, consultable même sans connexion internet pour certains contenus déjà téléchargés.
-
-### 1.3 Fonctionnalités côté étudiant (mobile)
-
-- Connexion avec un matricule et un mot de passe.
-- Consultation de l'emploi du temps, avec téléchargement du PDF pour un accès hors-ligne.
-- Consultation des notes par matière et par semestre, avec calcul automatique de la moyenne pondérée.
-- Consultation et téléchargement de documents de cours et de documents administratifs.
-- Réception de notifications et de communiqués envoyés par l'administration ou les responsables pédagogiques.
-- Accès à un portail externe de gestion des stages.
-- Modification du mot de passe.
-
-### 1.4 Fonctionnalités côté personnel (interfaces web)
-
-- Un espace administrateur pour gérer les étudiants, les professeurs, l'envoi de documents et la publication d'annonces.
-- Un espace enseignant pour gérer les notes, les communiqués et les documents de cours (fiches TD).
-- Un espace responsable pédagogique pour envoyer des notifications et des documents (emplois du temps, notes) aux étudiants de sa filière.
+1. [Présentation Générale du Projet](#1-présentation-générale-du-projet)
+   - 1.1 [Contexte académique et objectifs](#11-contexte-académique-et-objectifs)
+   - 1.2 [Périmètre fonctionnel par rôle utilisateur](#12-périmètre-fonctionnel-par-rôle-utilisateur)
+   - 1.3 [Bilan de la refonte v2.0](#13-bilan-de-la-refonte-v20)
+2. [Architecture Technique Globale](#2-architecture-technique-globale)
+   - 2.1 [Vue d'ensemble du monorepo](#21-vue-densemble-du-monorepo)
+   - 2.2 [Technologies et frameworks retenus](#22-technologies-et-frameworks-retenus)
+3. [Arborescence Détaillée du Répertoire](#3-arborescence-détaillée-du-répertoire)
+4. [Base de Données & Modélisation Relationnelle](#4-base-de-données-modélisation-relationnelle)
+   - 4.1 [Structure des tables](#41-structure-des-tables)
+   - 4.2 [Schéma relationnel](#42-schéma-relationnel)
+   - 4.3 [Mécanisme de ciblage des destinataires](#43-mécanisme-de-ciblage-des-destinataires)
+   - 4.4 [Règles métier de calcul des moyennes](#44-règles-métier-de-calcul-des-moyennes)
+   - 4.5 [Dualité MySQL local et TiDB Cloud](#45-dualité-mysql-local-et-tidb-cloud)
+5. [Backend Express.js Unifié](#5-backend-expressjs-unifié)
+   - 5.1 [Point d'entrée unique server.js](#51-point-dentrée-unique-serverjs)
+   - 5.2 [Architecture en couches](#52-architecture-en-couches)
+   - 5.3 [Gestion globale des erreurs et journalisation](#53-gestion-globale-des-erreurs-et-journalisation)
+6. [Sécurité & Modèle d'Autorisation](#6-sécurité-modèle-dautorisation)
+   - 6.1 [Hachage bcrypt et migration automatique](#61-hachage-bcrypt-et-migration-automatique)
+   - 6.2 [Authentification JWT à double jeton](#62-authentification-jwt-à-double-jeton)
+   - 6.3 [Contrôle d'accès basé sur les rôles (RBAC)](#63-contrôle-daccès-basé-sur-les-rôles-rbac)
+   - 6.4 [Vérification d'identité et propriété des données](#64-vérification-didentité-et-propriété-des-données)
+   - 6.5 [Validation stricte des entrées avec Zod](#65-validation-stricte-des-entrées-avec-zod)
+   - 6.6 [En-têtes Helmet, limitation de débit et CORS](#66-en-têtes-helmet-limitation-de-débit-et-cors)
+7. [Spécification des Endpoints de l'API REST](#7-spécification-des-endpoints-de-lapi-rest)
+   - 7.1 [Authentification (/api/auth)](#71-authentification-apiauth)
+   - 7.2 [Structure académique (/api/structure)](#72-structure-académique-apistructure)
+   - 7.3 [Espace Administration Web (/api/web/admin)](#73-espace-administration-web-apiwebadmin)
+   - 7.4 [Espace Enseignant Web (/api/web/enseignant)](#74-espace-enseignant-web-apiwebenseignant)
+   - 7.5 [Espace Responsable Pédagogique Web (/api/web/responsable)](#75-espace-responsable-pédagogique-web-apiwebresponsable)
+   - 7.6 [Application Mobile Étudiant (/api/mobile)](#76-application-mobile-étudiant-apimobile)
+8. [Refonte du Frontend Web](#8-refonte-du-frontend-web)
+   - 8.1 [Palette centralisée issue de l'espace admin d'origine](#81-palette-centralisée-issue-de-lespace-admin-dorigine)
+   - 8.2 [Composants réutilisables et accessibilité](#82-composants-réutilisables-et-accessibilité)
+   - 8.3 [Règle absolue Zéro Emoji](#83-règle-absolue-zéro-emoji)
+   - 8.4 [Client HTTP Axios et intercepteur auto-refresh](#84-client-http-axios-et-intercepteur-auto-refresh)
+9. [Refonte de l'Application Mobile](#9-refonte-de-lapplication-mobile)
+   - 9.1 [Architecture de navigation unifiée (React Navigation)](#91-architecture-de-navigation-unifiée-react-navigation)
+   - 9.2 [Persistance de session locale (AsyncStorage)](#92-persistance-de-session-locale-asyncstorage)
+   - 9.3 [Configuration statique sans variables d'environnement](#93-configuration-statique-sans-variables-denvironnement)
+   - 9.4 [Écrans et parcours utilisateur](#94-écrans-et-parcours-utilisateur)
+10. [Variables d'Environnement](#10-variables-denvironnement)
+    - 10.1 [Backend (.env.example)](#101-backend-envexample)
+    - 10.2 [Frontend Web (.env.example)](#102-frontend-web-envexample)
+    - 10.3 [Mobile : absence de variables d'environnement](#103-mobile-absence-de-variables-denvironnement)
+11. [Installation & Lancement en Développement](#11-installation-lancement-en-développement)
+    - 11.1 [Prérequis](#111-prérequis)
+    - 11.2 [Initialisation de la base de données](#112-initialisation-de-la-base-de-données)
+    - 11.3 [Démarrage des services](#113-démarrage-des-services)
+    - 11.4 [Comptes de test disponibles](#114-comptes-de-test-disponibles)
+12. [Configuration Réseau Mobile en Local](#12-configuration-réseau-mobile-en-local)
+13. [Procédures de Déploiement en Production](#13-procédures-de-déploiement-en-production)
+    - 13.1 [Base de données sur TiDB Cloud (Serverless)](#131-base-de-données-sur-tidb-cloud-serverless)
+    - 13.2 [Backend Express.js sur Render](#132-backend-expressjs-sur-render)
+    - 13.3 [Frontend Web sur Vercel](#133-frontend-web-sur-vercel)
+    - 13.4 [Application Mobile pour production (EAS / APK)](#134-application-mobile-pour-production-eas-apk)
+14. [Tests Automatisés & Contrôle Qualité](#14-tests-automatisés-contrôle-qualité)
+15. [Glossaire](#15-glossaire)
+16. [Licence & Contributions](#16-licence-contributions)
 
 ---
 
-## 2. Vue d'ensemble de l'architecture
+## 1. Présentation Générale du Projet
 
-Le projet est composé de deux applications séparées qui communiquent via une API HTTP.
+### 1.1 Contexte académique et objectifs
+
+**Mon IUT** est une plateforme numérique d'information et de gestion académique dédiée à la communauté universitaire de l'Institut Universitaire de Technologie (IUT). 
+
+Le projet répond à la dispersion historique des canaux de communication (affichage papier sur les panneaux d'affichage, groupes informels, listes d'émargement physiques) en fournissant une infrastructure centralisée, sécurisée et pérenne accessible sur deux supports :
+- **Une interface Web moderne** dédiée aux administrateurs de la scolarité, aux enseignants et aux responsables pédagogiques.
+- **Une application Mobile** installée sur les téléphones des étudiants pour accéder instantanément à leurs emplois du temps, leurs notes d'évaluation, leurs circulaires administratives et leurs supports de cours.
+
+### 1.2 Périmètre fonctionnel par rôle utilisateur
+
+| Rôle | Support | Fonctionnalités principales |
+|---|---|---|
+| **Administrateur** | Web | Gestion complète du répertoire des étudiants (inscriptions, filtres multi-critères, activation/désactivation), gestion des professeurs et affectation des matières, diffusion générale ou ciblée d'annonces, téléversement de documents officiels (PDF), tableau de bord des statistiques d'effectifs. |
+| **Enseignant** | Web | Consultation de la liste des cours affectés, tableau interactif d'émargement et de saisie des évaluations (CC, TP, Synthèse) avec calcul automatique des moyennes pondérées, diffusion de communiqués aux classes d'enseignement, mise à disposition de fiches de TD et supports de cours (PDF). |
+| **Responsable Pédagogique** | Web | Supervision globale du département ou de la filière rattachée, suivi nominatif des cohortes d'étudiants par parcours, synthèse des moyennes de promotion et bornes extrêmes par unité d'enseignement, publication des emplois du temps hebdomadaires (EDT), diffusion des circulaires de département. |
+| **Étudiant** | Mobile | Authentification sécurisée par matricule, consultation des emplois du temps avec téléchargement pour accès hors-ligne, consultation du relevé de notes semestriel avec moyennes pondérées et statut de validation d'UE, téléchargement de documents administratifs et supports de cours, boîte de réception de notifications avec accusé de lecture, modification du mot de passe. |
+
+### 1.3 Bilan de la refonte v2.0
+
+La version 2.0 opère une mise à niveau complète de l'application :
+1. **Élimination intégrale du backend PHP legacy** : Remplacement de l'ensemble des scripts disparates, des requêtes sans préparation et de la coexistence non sécurisée `PDO` / `mysqli` par un backend unique **Express.js**.
+2. **Modernisation de l'interface Web** : Passage de pages HTML/CSS statiques avec scripts dispersés à une Single Page Application réactive en **React 18**, **Vite 6** et **Tailwind CSS**.
+3. **Harmonisation visuelle stricte** : Centralisation et application de la palette de couleurs officielle extraite de l'espace administration historique, avec respect strict de la **règle Zéro Emoji** (remplacement systématique par des icônes vectorielles SVG soignées).
+4. **Refonte de l'application Mobile** : Navigation unifiée avec **React Navigation**, persistance de session locale JWT via `AsyncStorage`, intercepteur Axios avec renouvellement transparent des tokens, et **suppression de toute variable d'environnement** au profit d'une configuration statique centralisée.
+5. **Robustesse et sécurité industrielle** : Mots de passe hachés avec `bcrypt`, authentification par jetons JWT (access et refresh), contrôle d'accès basé sur les rôles (RBAC), validation de schéma stricte avec **Zod**, requêtes préparées `mysql2`, en-têtes Helmet, limitation de débit `express-rate-limit`, logger structuré Winston et couverture de tests automatisés avec **Jest** et **Supertest**.
+
+---
+
+## 2. Architecture Technique Globale
+
+### 2.1 Vue d'ensemble du monorepo
+
+Le projet est configuré sous forme de monorepo structuré en deux dossiers principaux : `backend` et `frontend` (subdivisé en `web` et `mobile`).
 
 ```
-                        +---------------------------+
-                        |     Base de données        |
-                        |     MySQL / MariaDB        |
-                        |     (mon-iut)               |
-                        +--------------+--------------+
-                                       |
-                                       |
-                        +--------------v--------------+
-                        |         Backend PHP          |
-                        |      (backend_api/)          |
-                        |                               |
-                        |  - API REST (JSON)           |
-                        |    pour l'app mobile         |
-                        |  - Pages web pour Admin,      |
-                        |    Enseignant, Responsable    |
-                        |    pédagogique                |
-                        +------+------------------+-----+
-                               |                    |
-                   Requêtes    |                    |  Pages HTML/PHP
-                   HTTP JSON   |                    |  rendues côté serveur
-                               |                    |
-                +--------------v---+      +---------v----------+
-                | Application       |      | Navigateur web      |
-                | mobile (Expo/     |      | (Admin, Enseignant, |
-                | React Native)     |      | Responsable)         |
-                +-------------------+      +----------------------+
+                    +------------------------------------+
+                    |        Base de données MySQL        |
+                    |   (MySQL local ou TiDB Cloud SSL)  |
+                    +-----------------+------------------+
+                                      |
+                         mysql2/promise (pool)
+                                      |
+                    +-----------------v------------------+
+                    |       Backend Express.js Unique     |
+                    |           (backend/server.js)       |
+                    |                                    |
+                    |  - /api/auth    (JWT & bcrypt)     |
+                    |  - /api/structure (Cycles/Filières)|
+                    |  - /api/web     (Admin, Prof, Resp)|
+                    |  - /api/mobile  (Étudiants)        |
+                    |  - /api-docs    (Swagger OpenAPI)  |
+                    +--------+------------------+--------+
+                             |                  |
+               Requêtes CORS |                  | Requêtes HTTP
+                 Bearer JWT  |                  | Bearer JWT
+                             |                  |
+           +-----------------v---+          +---v------------------+
+           |    Frontend Web     |          |  Application Mobile  |
+           |  (React 18 / Vite)  |          | (React Native / Expo)|
+           |                     |          |                      |
+           |  - Espace Admin     |          |  - Accueil & Notifs  |
+           |  - Espace Prof      |          |  - Planning (EDT)    |
+           |  - Espace Resp Péd  |          |  - Relevé de Notes   |
+           +---------------------+          |  - Docs & Stages     |
+                                            +----------------------+
 ```
 
-### 2.1 Deux mondes distincts dans le backend
+### 2.2 Technologies et frameworks retenus
 
-Le dossier `backend_api` contient en réalité deux styles de code différents, car le projet a évolué progressivement :
+#### Backend :
+- **Node.js** (v20+) et **Express.js** (v4.21+) : Framework serveur unique.
+- **mysql2/promise** : Client SQL avec pool de connexions optimisé, requêtes préparées et support natif SSL TLSv1.2.
+- **bcrypt** : Algorithme de hachage de mot de passe avec 10 rounds de salage et migration transparente automatique.
+- **jsonwebtoken** : Génération et vérification d'access tokens et refresh tokens signés en HS256.
+- **zod** : Bibliothèque de validation de schémas déclaratifs pour valider et assainir corps, requêtes et paramètres.
+- **helmet** : Sécurisation des en-têtes HTTP contre les attaques XSS, clickjacking, MIME sniffing.
+- **cors** : Gestion des règles d'origine avec liste blanche dynamique.
+- **express-rate-limit** : Protection contre le déni de service et les attaques par force brute.
+- **multer** : Gestion des flux multipart pour le téléversement contrôlé de fichiers PDF.
+- **winston & morgan** : Journalisation applicative et traçage des requêtes HTTP.
+- **swagger-ui-express** : Documentation interactive OpenAPI 3.0 exposée sur `/api-docs`.
+- **jest & supertest** : Suite de tests automatisés unitaires et d'intégration.
 
-- Un style ancien, basé sur `mysqli` et des requêtes SQL parfois construites par concaténation de chaînes. On le trouve surtout dans `Views/responsablePedagogique/controllers/` et `Views/enseignant/`.
-- Un style plus récent et plus sûr, basé sur PDO avec des requêtes préparées. On le trouve dans `Controllers/adminControllers/` et `Controllers/etudiantControllers/`.
+#### Frontend Web :
+- **React 18** : Bibliothèque d'interface déclarative basée sur les composants.
+- **Vite 6** : Outil de build et serveur de développement ultra-rapide.
+- **Tailwind CSS 3.4** : Framework utilitaire configuré avec la palette de couleurs officielle de l'IUT.
+- **React Router 6** : Routage côté client avec gardes d'authentification (`ProtectedRoute`) et ségrégation des rôles.
+- **Axios** : Client HTTP configuré avec intercepteurs pour la transmission du token JWT et la gestion transparente du rafraîchissement 401.
+- **Lucide React** : Collection d'icônes vectorielles SVG (garantissant l'absence de tout emoji).
 
-Un développeur qui reprend le projet doit garder cette distinction en tête : le code n'est pas homogène, et il est recommandé de privilégier le style PDO avec requêtes préparées pour tout nouveau développement.
-
-### 2.2 Technologies utilisées
-
-Backend :
-- PHP (sans framework, structure maison de type MVC simplifié).
-- MySQL / MariaDB comme système de gestion de base de données.
-- Deux méthodes d'accès à la base de données coexistent : PDO (`Models/function.php`) et mysqli (`Views/responsablePedagogique/controllers/connbd.php`, `Views/enseignant/config.php`).
-
-Frontend mobile :
-- React Native avec Expo (SDK 54).
-- Expo Router pour le système de fichiers de routage (present dans les dépendances, mais la navigation active utilise actuellement React Navigation, voir la section dédiée).
-- React Navigation (Stack et Bottom Tabs) pour la navigation entre écrans.
-- Context API pour la gestion de l'état de connexion de l'utilisateur.
-- Expo File System pour le téléchargement et le stockage local des fichiers PDF.
-
-Interfaces web (Admin, Enseignant, Responsable pédagogique) :
-- HTML, CSS et JavaScript natif (pas de framework front-end comme React ou Vue).
-- Appels AJAX (fetch) vers les contrôleurs PHP pour charger et envoyer des données sans recharger la page.
+#### Frontend Mobile :
+- **React Native 0.81** & **Expo 54** : Écosystème de développement mobile multi-plateforme.
+- **React Navigation 7** : Architecture de navigation native unifiée combinant Native Stack et Bottom Tabs.
+- **AsyncStorage** : Stockage local chiffré/persistant pour les jetons de session JWT et l'état utilisateur.
+- **Expo File System & Sharing** : Téléchargement, mise en cache et consultation des documents PDF académiques.
+- **Feather / Vector Icons** : Icônes vectorielles sobres et professionnelles.
 
 ---
 
-## 3. Structure des dossiers
-
-Voici l'arborescence générale du projet avec une explication de chaque zone.
+## 3. Arborescence Détaillée du Répertoire
 
 ```
-projet/
-|
-|-- backend_api/                     Backend PHP complet
-|   |-- index.php                    Page de connexion (login) du personnel
-|   |-- indexScript.js               Script JS de la page de connexion
-|   |
-|   |-- Controllers/                 Contrôleurs PHP "modernes" (PDO)
-|   |   |-- authController.php       Authentification admin/professeur
-|   |   |-- adminControllers/        Contrôleurs pour l'espace admin
-|   |   |-- etudiantControllers/     Contrôleurs pour l'app mobile (API)
-|   |
-|   |-- Models/
-|   |   |-- function.php             Connexion PDO + fonctions utilitaires
-|   |   |-- mon-iut.sql              Export SQL de la base de données
-|   |
-|   |-- Views/
-|       |-- admin/                   Interface web de l'administrateur
-|       |-- enseignant/              Interface web de l'enseignant (ancien style, mysqli)
-|       |-- responsablePedagogique/  Interface web du responsable pédagogique (ancien style, mysqli)
-|
-|-- mobile_app/                      Application mobile Expo / React Native
-|   |-- app/
-|   |   |-- index.js                 Point d'entrée Expo
-|   |   |-- App.js                   Composant racine, navigation
-|   |   |-- config/api.js            Configuration des URL de l'API
-|   |   |-- context/AuthContext.js   Contexte d'authentification
-|   |   |-- screens/                 Écrans de l'application
-|   |
-|   |-- app.json                     Configuration Expo
-|   |-- package.json                 Dépendances npm
-|   |-- eas.json                     Configuration de build EAS
-|
-|-- README.md                        Ce fichier
+mon-iut/
+├── backend/
+│   ├── server.js                      # Point d'entrée unique de l'API Express.js
+│   ├── package.json                   # Scripts de démarrage, test et dépendances backend
+│   ├── .env.example                   # Modèle documenté des variables d'environnement
+│   ├── config/
+│   │   ├── db.js                      # Pool MySQL/TiDB avec détection SSL automatique
+│   │   ├── jwt.js                     # Signatures et validation des tokens JWT
+│   │   ├── cors.js                    # Origines autorisées (Vite local, Vercel, Render)
+│   │   ├── logger.js                  # Logger Winston (fichiers logs/error.log et console)
+│   │   └── swagger.js                 # Documentation OpenAPI 3.0 interactive
+│   ├── controllers/
+│   │   ├── authController.js          # Connexion unifiée, rafraîchissement, profil me
+│   │   └── structureController.js     # Cycles, filières, parcours, matières
+│   ├── models/
+│   │   ├── adminModel.js              # Accès données admins et métriques globales
+│   │   ├── professeurModel.js         # Accès données professeurs et affectations
+│   │   ├── etudiantModel.js           # CRUD étudiants et ciblage de cohortes
+│   │   ├── structureModel.js          # Arborescence cycles, filières, parcours
+│   │   ├── noteModel.js               # Gestion des notes d'évaluation et moyennes
+│   │   ├── notificationModel.js       # Annonces, notifications et accusés de lecture
+│   │   └── documentModel.js           # Fichiers partagés (EDT, circulaires, cours)
+│   ├── routes/
+│   │   ├── authRoutes.js              # /api/auth/*
+│   │   └── structureRoutes.js         # /api/structure/*
+│   ├── middlewares/
+│   │   ├── authMiddleware.js          # Validation Bearer token JWT
+│   │   ├── roleMiddleware.js          # Contrôle d'accès basé sur les rôles (RBAC)
+│   │   ├── ownershipMiddleware.js     # Vérification de l'identité de l'appelant
+│   │   ├── validationMiddleware.js    # Validation de schéma Zod
+│   │   ├── validators.js              # Schémas Zod des formulaires
+│   │   ├── rateLimiter.js             # Limiteurs de débit (auth et global)
+│   │   ├── uploadMiddleware.js        # Gestion sécurisée des téléversements PDF (Multer)
+│   │   └── errorHandler.js            # Gestionnaire centralisé d'erreurs HTTP
+│   ├── services/
+│   │   ├── authService.js             # Logique d'authentification et migration bcrypt
+│   │   └── distributionService.js     # Distribution ciblée (ALL, CYCLE, FILIERE, PARCOURS)
+│   ├── web/
+│   │   ├── controllers/
+│   │   │   ├── adminController.js     # CRUD étudiants, profs, annonces, documents
+│   │   │   ├── enseignantController.js# Matières, saisie de notes, communiqués, cours
+│   │   │   └── responsableController.js# Vue département, délibérations, EDT
+│   │   └── routes/
+│   │       ├── adminRoutes.js         # Routes /api/web/admin/*
+│   │       ├── enseignantRoutes.js    # Routes /api/web/enseignant/*
+│   │       ├── responsableRoutes.js   # Routes /api/web/responsable/*
+│   │       └── index.js               # Montage groupé /api/web
+│   ├── mobile/
+│   │   ├── controllers/
+│   │   │   └── mobileController.js    # Endpoints dédiés à l'application mobile
+│   │   └── routes/
+│   │       └── mobileRoutes.js        # Montage /api/mobile/*
+│   ├── scripts/
+│   │   └── init-db.js                 # Initialisation du schéma SQL et amorçage sécurisé
+│   ├── tests/
+│   │   ├── auth.test.js               # Tests Jest authentification et santé
+│   │   ├── student.test.js            # Tests Jest RBAC et validation étudiants
+│   │   └── document.test.js           # Tests Jest upload et filtres PDF
+│   └── uploads/
+│       └── documents/                 # Dossier local de stockage des PDF téléversés
+├── frontend/
+│   ├── web/                           # Application Web React + Vite + Tailwind CSS
+│   │   ├── package.json
+│   │   ├── .env.example               # Variable VITE_API_URL
+│   │   ├── vite.config.js             # Configuration Vite
+│   │   ├── tailwind.config.js         # Palette centralisée de l'espace admin
+│   │   ├── postcss.config.js
+│   │   ├── index.html
+│   │   └── src/
+│   │       ├── assets/                # Logo IUT
+│   │       ├── theme/colors.js        # Constantes JavaScript de la charte graphique
+│   │       ├── api/client.js          # Client Axios avec intercepteur auto-refresh
+│   │       ├── context/AuthContext.jsx# État global de session utilisateur
+│   │       ├── components/
+│   │       │   ├── common/            # Button, Input, Select, Table, Modal, Badge, Card, etc.
+│   │       │   └── layout/            # Navbar, PageHeader, ProtectedRoute
+│   │       ├── pages/
+│   │       │   ├── auth/Login.jsx     # Écran de connexion unifié
+│   │       │   ├── admin/             # Dashboard, Étudiants, Professeurs, Annonces, Documents
+│   │       │   ├── enseignant/        # Dashboard, SaisieNotes, Communiqués, Documents
+│   │       │   └── responsable/       # Dashboard, Suivi, ValidationNotes, EDT, Circulaires
+│   │       ├── App.jsx                # Configuration des routes protégées
+│   │       ├── main.jsx               # Point de montage DOM
+│   │       └── index.css              # Styles globaux et variables CSS de la charte
+│   └── mobile/                        # Application Mobile React Native / Expo
+│       ├── package.json
+│       ├── app.json                   # Métadonnées Expo
+│       ├── babel.config.js
+│       ├── metro.config.js
+│       ├── App.js                     # Racines Context et NavigationContainer
+│       ├── index.js                   # Point d'entrée Expo (registerRootComponent)
+│       └── src/
+│           ├── assets/images/         # Icône et logo mobile
+│           ├── config/api.js          # Configuration statique de l'URL API (AUCUN .env)
+│           ├── services/apiClient.js  # Intercepteur Axios avec auto-refresh JWT
+│           ├── context/AuthContext.js # Persistance de session avec AsyncStorage
+│           ├── navigation/
+│           │   └── AppNavigator.js    # React Navigation (Stack + Bottom Tabs unifiés)
+│           └── screens/
+│               ├── auth/LoginScreen.js
+│               ├── main/
+│               │   ├── AccueilScreen.js
+│               │   ├── PlanningScreen.js
+│               │   ├── AcademiqueScreen.js
+│               │   ├── DocumentsScreen.js
+│               │   └── ProfileScreen.js
+│               └── details/
+│                   ├── NotificationScreen.js
+│                   └── NewPasswordScreen.js
+├── package.json                       # Scripts globaux d'orchestration du monorepo
+├── .gitignore                         # Exclusions Git
+├── .prettierrc                        # Configuration de formatage Prettier
+├── CONTRIBUTING.md                    # Guide du contributeur
+├── PULL_REQUEST_TEMPLATE.md           # Gabarit de Pull Request
+├── PULL_REQUEST.md                    # Descriptif de la PR de refonte v2.0
+├── bug_report.md                      # Gabarit de signalement de bug
+├── feature_request.md                 # Gabarit de proposition de fonctionnalité
+└── README.md                          # Ce document
 ```
-
-### 3.1 Détail du dossier `backend_api/Controllers/`
-
-C'est ici que se trouve la logique métier moderne, utilisée principalement par l'application mobile et l'espace admin.
-
-`Controllers/etudiantControllers/` (utilisé par l'app mobile) :
-- `login.php` : authentifie l'étudiant et renvoie son profil complet avec ses matières et ses notes.
-- `get_edt.php` : renvoie la liste des emplois du temps disponibles pour un étudiant.
-- `get_docs.php` : renvoie la liste des documents de cours et administratifs.
-- `get_notifications.php` : renvoie les notifications destinées à l'étudiant.
-- `update_password.php` : permet à l'étudiant de changer son mot de passe.
-
-`Controllers/adminControllers/` (utilisé par l'espace admin web) :
-- `get_structure.php` et `get_structure_etudiants.php` : renvoient la hiérarchie cycle / filière / parcours, utilisée pour remplir des listes déroulantes en cascade.
-- `get_etudiants.php` : liste des étudiants avec filtres.
-- `get_matieres.php` : liste des matières affectées à un parcours et un niveau.
-- `inscriptionEtudiants.php` : création d'un compte étudiant.
-- `update_student.php` : modification d'un étudiant.
-- `api_delete.php` : désactivation (soft delete) d'un étudiant.
-- `gestion_prof_process.php` : création d'un professeur, avec affectation de matières.
-- `upload_document.php` : envoi d'un document PDF avec ciblage des destinataires.
-- `send_annonce.php` : envoi d'une annonce/notification avec ciblage des destinataires.
-- `disconnect.php` : déconnexion de l'admin (détruit la session).
-
-`Controllers/authController.php` : point d'entrée unique de connexion pour les admins et les professeurs (avec redirection différente selon le rôle).
-
-### 3.2 Détail du dossier `backend_api/Views/`
-
-`Views/admin/` : interface complète de l'administrateur.
-- `index.php` : tableau de bord.
-- `gestion_etudiants.php` : CRUD des étudiants.
-- `gestion_profs.php` : CRUD des professeurs.
-- `envoi_documents.php` : formulaire d'envoi de documents.
-- `annonces.php` : formulaire d'envoi d'annonces.
-- `css/` et `js/` : styles et scripts propres à cette interface.
-
-`Views/enseignant/` : interface de l'enseignant, plus ancienne, utilisant `mysqli` via `config.php`.
-- Pages HTML statiques (`Integration.html`, `note.html`, `CC.html`, `Senthese.html`, `Rattrapage.html`, `td.html`, `Communiques.html`) qui appellent des scripts PHP dans `api/`.
-- `api/` : contrôleurs `mysqli` (`notes.php`, `communiques.php`, `documents.php`, `data.php`, `deconnexion.php`).
-
-`Views/responsablePedagogique/` : interface du responsable pédagogique, également en `mysqli`.
-- `index.php` : tableau de bord du responsable.
-- `notif.php` : envoi de notifications.
-- `doc.php` : envoi de documents (notes et emplois du temps).
-- `controllers/` : scripts de traitement (`not.php`, `note.php`, `emt.php`, `notification.php`, `upload_document.php`, `connbd.php`).
-
-### 3.3 Détail du dossier `mobile_app/app/`
-
-`screens/` contient tous les écrans de l'application, organisés ainsi :
-- Écrans principaux accessibles depuis la barre d'onglets : `AccueilScreen.js`, `PlanningScreen.js`, `AcademiqueScreen.js`, `StageScreen.js`, `ProfileScreen.js`.
-- `loginScreens/LoginScreen.js` : écran de connexion.
-- `secondScreens/` : écrans accessibles en navigation empilée, hors des onglets (`NotificationScreen.js`, `newPasswordScreen.js`).
-
-`context/AuthContext.js` : stocke l'utilisateur connecté en mémoire (pas de persistance automatique au redémarrage de l'application, voir section dédiée aux limites connues).
-
-`config/api.js` : centralise l'adresse IP du serveur backend et construit toutes les URL des endpoints utilisés par l'application.
 
 ---
 
-## 4. Base de données
+## 4. Base de Données & Modélisation Relationnelle
 
-Le nom de la base de données est `mon-iut`. Le fichier d'export complet se trouve dans `backend_api/Models/mon-iut.sql`.
+La base de données relationnelle s'intitule `mon-iut`. Le schéma est conçu pour assurer une intégrité référentielle stricte avec des clés étrangères et des contraintes d'unicité.
 
-### 4.1 Liste des tables
+### 4.1 Structure des tables
 
-| Table | Rôle |
+| Table | Description et Champs Clés |
 |---|---|
-| `admins` | Comptes administrateurs (identifiant, mot de passe). |
-| `professeurs` | Comptes enseignants. Le champ `niveau_responsabilite` indique si le professeur est aussi responsable pédagogique. |
-| `etudiants` | Comptes étudiants, avec matricule, mot de passe, parcours, niveau, cycle et statut actif. |
-| `cycle` | Les cycles d'étude : BTS, DUT, LICENCE. |
-| `filieres` | Les filières, rattachées à un cycle, avec un responsable pédagogique optionnel. |
-| `parcours` | Les parcours, rattachés à une filière (exemple : Génie Logiciel, Réseaux et Télécommunications). |
-| `matieres` | Les matières enseignées, avec leur code et leur semestre. |
-| `affectations_matieres` | Table de liaison qui relie une matière à un niveau, un parcours et éventuellement un professeur. |
-| `notes` | Les notes des étudiants (contrôle continu, TP, synthèse) par matière et semestre. |
-| `documents` | Les documents partagés (emplois du temps, cours, documents administratifs), avec le ciblage des destinataires. |
-| `document_destinataires` | Table de liaison entre un document et les étudiants qui doivent le recevoir. |
-| `notifications` | Les notifications et annonces envoyées, avec ciblage des destinataires. |
-| `notification_destinataires` | Table de liaison entre une notification et les étudiants qui doivent la recevoir, avec un indicateur de lecture (`est_lu`). |
+| `admins` | Comptes administrateurs de l'établissement (`id`, `nom_admin`, `identifiant`, `password`). |
+| `professeurs` | Corps enseignant (`id`, `nom_complet`, `identifiant`, `password`, `niveau_responsabilite`, `est_actif`). |
+| `cycle` | Niveaux de formation universitaire (`idCycle`, `nomCycle`) : BTS, DUT, LICENCE. |
+| `filieres` | Départements d'enseignement (`id_filiere`, `nom_filiere`, `id_cycle`, `id_responsable`). |
+| `parcours` | Options de spécialisation rattachées aux filières (`id`, `nom_parcours`, `id_filiere`). |
+| `matieres` | Unités d'enseignement (`id`, `code_matiere`, `nom_matiere`, `semestre` [S1 à S6]). |
+| `affectations_matieres` | Table de liaison des attributions de cours (`id`, `id_matiere`, `niveau`, `id_filiere`, `id_parcours`, `id_professeur`). |
+| `etudiants` | Dossiers étudiants (`id`, `nom`, `prenom`, `matricule`, `password`, `id_parcours`, `niveau`, `idCycle`, `est_actif`). |
+| `notes` | Relevés d'évaluations semestrielles (`id`, `id_etudiant`, `id_matiere`, `note_cc`, `note_tp`, `note_synthese`, `semestre`, `date_saisie`). |
+| `documents` | Métadonnées des fichiers PDF (`id`, `titre`, `url_fichier`, `type_doc` [EDT, ADMIN, COURS], `cible_type`, `cible_id`, `niveau_cible`, `date_publication`). |
+| `document_destinataires` | Table de liaison nominative document-étudiants (`id`, `id_document`, `id_etudiant`). |
+| `notifications` | Annonces et communiqués (`id`, `titre`, `contenu`, `type_notif` [INFO, ALERTE, ADMIN], `cible_type`, `cible_id`, `niveau_cible`, `date_envoi`). |
+| `notification_destinataires` | Table de liaison nominative notification-étudiants avec accusé de lecture (`id`, `id_notification`, `id_etudiant`, `est_lu`). |
 
-### 4.2 Schéma des relations principales
+### 4.2 Schéma relationnel
 
 ```
-cycle (1) ----< filieres (1) ----< parcours (1) ----< etudiants
-                    |
-                    +----< affectations_matieres >---- matieres
-                                    |
-                                    +---- professeurs
-
-etudiants (1) ----< notes >---- matieres
-
-documents ----< document_destinataires >---- etudiants
-notifications ----< notification_destinataires >---- etudiants
++------------+       +-------------+       +------------+       +-------------+
+|   cycle    | 1---* |  filieres   | 1---* |  parcours  | 1---* |  etudiants  |
++------------+       +------+------+       +------------+       +------+------+
+                            |                                          |
+                      id_responsable                                   |
+                            |                                          |
+                     +------v------+                                   |
+                     | professeurs |                                   |
+                     +------+------+                                   |
+                            |                                          |
+                     +------v--------------------+                     |
+                     |   affectations_matieres   |                     |
+                     +--------------+------------+                     |
+                                    |                                  |
+                             +------v------+                           |
+                             |  matieres   | <-------------------------+ (via notes)
+                             +------+------+                           |
+                                    |                                  |
+                                    +--------------+                   |
+                                                   |                   |
+                                            +------v------+            |
+                                            |    notes    | *----------+
+                                            +-------------+            |
+                                                                       |
+     +--------------------------+          +-------------------------+ |
+     |        documents         | 1------* |  document_destinataires | *
+     +--------------------------+          +-------------------------+ |
+                                                                       |
+     +--------------------------+          +-------------------------+ |
+     |      notifications       | 1------* |notification_destinataires|*
+     +--------------------------+          +-------------------------+
 ```
 
-### 4.3 Le mécanisme de ciblage des destinataires
+### 4.3 Mécanisme de ciblage des destinataires
 
-C'est un point important à comprendre, car il revient dans plusieurs contrôleurs (`send_annonce.php`, `upload_document.php`, `not.php`, `notification.php`, `notif.php`).
+Lorsqu'une communication ou un document est publié, un algorithme de distribution intelligent résout dynamiquement la cohorte d'étudiants concernée selon deux dimensions :
+1. **La granularité de la cible (`cible_type` et `cible_id`)** :
+   - `ALL` : Tous les étudiants actifs de l'IUT.
+   - `CYCLE` : Tous les étudiants inscrits dans un cycle spécifique (ex : tous les DUT).
+   - `FILIERE` : Tous les étudiants des parcours rattachés à une filière (ex : Génie Informatique).
+   - `PARCOURS` : Tous les étudiants d'un parcours précis (ex : Génie Logiciel).
+   - `ETUDIANT` : Un étudiant unique identifié par son matricule ou son identifiant.
+2. **Le filtre de niveau (`niveau_cible`)** :
+   - `ALL` : Tous les niveaux de formation (1, 2, 3).
+   - `1`, `2` ou `3` : Restreint aux étudiants du niveau sélectionné.
 
-Les tables `documents` et `notifications` possèdent chacune deux colonnes de ciblage :
-- `cible_type` : une valeur parmi `ALL`, `CYCLE`, `FILIERE`, `PARCOURS`, `ETUDIANT`.
-- `cible_id` : l'identifiant correspondant au type choisi (peut être vide si `cible_type` vaut `ALL`).
+Les identifiants résultants sont enregistrés par insertion par lot dans les tables `document_destinataires` ou `notification_destinataires`, permettant un calcul instantané des taux d'ouverture et de lecture.
 
-Une troisième colonne, `niveau_cible`, permet de restreindre en plus par niveau (1, 2, 3, ou `ALL`).
+### 4.4 Règles métier de calcul des moyennes
 
-Quand un document ou une notification est créé, le contrôleur PHP calcule ensuite la liste des étudiants concernés à partir de ce ciblage, puis insère une ligne par étudiant dans `document_destinataires` ou `notification_destinataires`. C'est cette table de liaison que l'application mobile consulte pour savoir quoi afficher à chaque étudiant (voir `get_notifications.php`, `get_edt.php`, `get_docs.php` : en réalité, ces trois fichiers font le filtrage directement sur `cible_type` et `cible_id`, sans passer par la table de liaison, ce qui est signalé plus loin dans les incohérences connues).
+Les évaluations académiques se composent de trois notes sur 20 :
+- **Note CC** : Contrôle Continu (pondération de 30%)
+- **Note TP** : Travaux Pratiques (pondération de 20%)
+- **Note Synthèse** : Épreuve finale de Synthèse / Examen (pondération de 50%)
 
-### 4.4 Calcul de la moyenne pondérée
+La formule officielle de calcul de la moyenne de l'Unité d'Enseignement (UE) est :
+$$\text{Moyenne UE} = (\text{CC} \times 0.3) + (\text{TP} \times 0.2) + (\text{Synthèse} \times 0.5)$$
 
-La formule métier de calcul de la moyenne, utilisée côté mobile dans `AcademiqueScreen.js`, est la suivante :
+Une UE est validée dès lors que la moyenne pondérée est supérieure ou égale à **10.00 / 20**.
 
-- Si l'étudiant a une note de TP : moyenne = (Synthèse x 0.7) + (CC x 0.2) + (TP x 0.1).
-- Si l'étudiant n'a pas de note de TP : moyenne = (Synthèse x 0.7) + (CC x 0.3).
+### 4.5 Dualité MySQL local et TiDB Cloud
 
-Une UE est considérée comme validée si la moyenne est supérieure ou égale à 10 sur 20.
+Le connecteur de base de données [backend/config/db.js](file:///home/yokomi/mon-iut/backend/config/db.js) gère de manière autonome la dualité environnementale :
+- **En développement** : Connexion classique sans chiffrement vers un serveur MySQL local ou MariaDB (XAMPP sur le port 3306).
+- **En production** : Détection automatique de **TiDB Cloud** (port 4000) dès que `NODE_ENV=production` ou `DB_SSL=true`. Le pilote active le chiffrement SSL obligatoire (`TLSv1.2`) pour garantir l'intégrité et la confidentialité des échanges avec le cloud sans modification manuelle du code applicatif.
 
 ---
 
-## 5. Backend PHP - Fonctionnement général
+## 5. Backend Express.js Unifié
 
-### 5.1 Les deux façons de se connecter à la base
+### 5.1 Point d'entrée unique server.js
 
-Première méthode, avec PDO, dans `backend_api/Models/function.php` :
+L'ensemble de l'API est initialisé et géré depuis le fichier unique [backend/server.js](file:///home/yokomi/mon-iut/backend/server.js). Il configure le pipeline de middlewares dans un ordre strict :
+1. **Helmet** : Sécurisation des en-têtes HTTP.
+2. **CORS** : Filtrage des requêtes par origine autorisée.
+3. **Parsers** : Analyse des flux JSON et URL-encodés (taille max 10 Mo).
+4. **Morgan / Winston** : Journalisation de chaque requête HTTP entrante.
+5. **Static Server** : Distribution des fichiers statiques PDF sur `/uploads`.
+6. **Rate Limiting** : Protection globale sur le préfixe `/api`.
+7. **Swagger UI** : Documentation interactive sur `/api-docs`.
+8. **Health Check** : Endpoint d'observabilité sur `/health`.
+9. **Montage des routes** : `/api/auth`, `/api/structure`, `/api/web`, `/api/mobile`.
+10. **Gestionnaire 404 & Middleware Global d'Erreurs**.
 
-```php
-$dsn = "mysql:host=$host;dbname=$dbname;charset=utf8";
-$pdo = new PDO($dsn, $username, $password);
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-```
+### 5.2 Architecture en couches
 
-Ce fichier doit être inclus avec `require_once` dans tout nouveau contrôleur. Il fournit aussi une fonction utilitaire `time_elapsed_string()` qui affiche une date sous forme relative (exemple : "Il y a 2 heures"), utilisée dans les pages d'historique de l'admin.
+Le code backend respecte une séparation stricte des responsabilités :
+- **Routes (`backend/routes/`, `backend/web/routes/`, `backend/mobile/routes/`)** : Définition des endpoints, assignation des middlewares d'authentification, de rôle et de validation.
+- **Middlewares (`backend/middlewares/`)** : Contrôle du jeton JWT, vérification des rôles (RBAC), contrôle de propriété des ressources, validation Zod, limitation de débit, téléversement de fichiers et capture des erreurs.
+- **Contrôleurs (`backend/controllers/`, `backend/web/controllers/`, `backend/mobile/controllers/`)** : Orchestration de la logique applicative, extraction des paramètres et formulation des réponses HTTP.
+- **Services (`backend/services/`)** : Traitement métier indépendant des protocoles de transport (hachage et vérification de mots de passe, algorithmes de distribution ciblée).
+- **Modèles (`backend/models/`)** : Requêtes préparées SQL pures garantissant la protection contre les injections SQL.
 
-Deuxième méthode, avec mysqli, présente à deux endroits différents avec des identifiants différents :
-- `backend_api/Views/responsablePedagogique/controllers/connbd.php`
-- `backend_api/Views/enseignant/config.php`
+### 5.3 Gestion globale des erreurs et journalisation
 
-Ces deux fichiers ouvrent chacun leur propre connexion à la même base `mon-iut`. Il n'y a pas de connexion mysqli partagée entre les deux espaces.
-
-### 5.2 Format des réponses
-
-Les contrôleurs destinés à l'application mobile et à l'espace admin renvoient du JSON avec la structure suivante dans la majorité des cas :
-
-```json
-{
-  "success": true,
-  "message": "Texte optionnel",
-  "data": []
-}
-```
-
-Certains contrôleurs plus anciens (dans `Views/responsablePedagogique/controllers/` et `Views/enseignant/api/`) renvoient simplement du texte brut ou un JSON avec une structure légèrement différente. Il faut donc toujours vérifier le format exact attendu avant d'appeler un endpoint depuis un nouveau client.
-
-### 5.3 Gestion des transactions
-
-Les contrôleurs qui touchent à plusieurs tables en même temps (par exemple créer un document puis l'associer à plusieurs étudiants) utilisent des transactions PDO :
-
-```php
-$pdo->beginTransaction();
-// ... plusieurs requêtes ...
-$pdo->commit();
-// en cas d'erreur : $pdo->rollBack();
-```
-
-C'est le cas dans `upload_document.php`, `send_annonce.php`, `gestion_prof_process.php` et `api_delete.php`.
+Le middleware [backend/middlewares/errorHandler.js](file:///home/yokomi/mon-iut/backend/middlewares/errorHandler.js) capture l'ensemble des exceptions applicatives :
+- Les erreurs de validation Zod retournent un code **400 Bad Request** avec le détail des champs invalides.
+- Les erreurs d'authentification et de token JWT retournent un code **401 Unauthorized**.
+- Les violations d'accès RBAC ou de propriété retournent un code **403 Forbidden**.
+- Les erreurs Multer (dépassement de la taille limite de 15 Mo, format non-PDF) renvoient un code **400 Bad Request**.
+- Les erreurs non prévues sont loguées avec leur stacktrace complète via **Winston** dans `logs/error.log` et masquées aux clients en production pour éviter toute divulgation d'informations sensibles.
 
 ---
 
-## 6. Backend PHP - Liste des endpoints API
+## 6. Sécurité & Modèle d'Autorisation
 
-Cette section liste les points d'entrée HTTP utilisés par l'application mobile et par les interfaces web, avec la méthode, les paramètres attendus et la réponse.
+### 6.1 Hachage bcrypt et migration automatique
 
-### 6.1 Endpoints utilisés par l'application mobile
+Tous les mots de passe sont hachés avec la fonction cryptographique `bcrypt` (10 rounds de salage).
+Afin d'assurer une transition fluide depuis la base historique sans bloquer les utilisateurs existants, la fonction `compareAndMigratePassword` dans [backend/services/authService.js](file:///home/yokomi/mon-iut/backend/services/authService.js) réalise une **migration transparente à la volée** :
+- Si le mot de passe stocké est un hash bcrypt, il est vérifié classiquement via `bcrypt.compare`.
+- Si le mot de passe est encore en clair (hérité de l'ancien système), il est vérifié, puis **automatiquement haché avec bcrypt et mis à jour en base de données** dès la première connexion réussie.
 
-Tous ces endpoints sont définis dans `backend_api/Controllers/etudiantControllers/` et sont référencés dans `mobile_app/app/config/api.js`.
+### 6.2 Authentification JWT à double jeton
 
-**POST `/Controllers/etudiantControllers/login.php`**
+Le système utilise une stratégie d'authentification sans état (stateless) à deux niveaux :
+- **Access Token** : Durée de validité courte (1 heure). Contient les informations de profil indispensables (`id`, `nom`, `role`, `identifiant`, `filiere`, `parcours`, `niveau`).
+- **Refresh Token** : Durée de validité longue (7 jours). Conservé de manière sécurisée côté client (`localStorage` en Web, `AsyncStorage` en Mobile). Utilisé pour obtenir un nouvel `accessToken` sans redemander la saisie des identifiants.
 
-Corps de la requête (JSON) :
+### 6.3 Contrôle d'accès basé sur les rôles (RBAC)
+
+Le middleware [backend/middlewares/roleMiddleware.js](file:///home/yokomi/mon-iut/backend/middlewares/roleMiddleware.js) filtre les accès selon 4 rôles hermétiques :
+- `admin` : Accès transversal à toute l'administration.
+- `responsable` : Accès aux modules de direction de filière et de validation des notes.
+- `enseignant` : Accès limité aux matières attribuées, à la saisie de notes et aux cours.
+- `etudiant` : Accès aux données pédagogiques et personnelles de l'application mobile.
+
+### 6.4 Vérification d'identité et propriété des données
+
+Le middleware `ownershipMiddleware` inspecte l'identité de l'appelant porteur du token JWT pour interdire formellement toute tentative d'accès ou de modification des ressources appartenant à un autre utilisateur (prévention de l'escalade de privilèges horizontale).
+
+### 6.5 Validation stricte des entrées avec Zod
+
+Toutes les données entrantes font l'objet d'un schéma de validation déclaré dans [backend/middlewares/validators.js](file:///home/yokomi/mon-iut/backend/middlewares/validators.js) :
+- `loginSchema` : Non-vacuité des identifiants et assainissement des chaînes.
+- `createEtudiantSchema` : Validité du format de matricule, longueur minimale des noms et conformité des niveaux ('1', '2', '3').
+- `createProfesseurSchema` : Format email strict pour l'identifiant.
+- `saveNotesSchema` : Bornage impératif de chaque note entre 0.00 et 20.00.
+- `createNotificationSchema` : Validation des types de ciblage autorisés.
+
+### 6.6 En-têtes Helmet, limitation de débit et CORS
+
+- **Helmet** injecte les en-têtes HTTP sécurisés conformes aux standards OWASP.
+- **CORS** autorise sélectivement les origines de développement (`localhost:5173`, `localhost:3000`), les déploiements de prévisualisation Vercel (`*.vercel.app`) et Render (`*.onrender.com`), tout en permettant les requêtes des applications mobiles natives n'ayant pas d'en-tête Origin HTTP.
+- **express-rate-limit** impose un quota de 15 requêtes par quart d'heure sur les routes d'authentification pour bloquer les attaques de dictionnaire par force brute.
+
+---
+
+## 7. Spécification des Endpoints de l'API REST
+
+Documentation synthétique des routes disponibles. La documentation interactive est consultable sur `/api-docs`.
+
+### 7.1 Authentification (`/api/auth`)
+
+| Méthode | Route | Rôle requis | Description |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | Public | Connexion unifiée (Admin, Professeur, Responsable, Étudiant). |
+| `POST` | `/api/auth/refresh` | Public | Renouvellement de l'access token à partir d'un refresh token valide. |
+| `POST` | `/api/auth/logout` | Authentifié | Déconnexion et invalidation de la session côté client. |
+| `GET` | `/api/auth/me` | Authentifié | Profil et autorisations de l'utilisateur porteur du jeton. |
+| `POST` | `/api/auth/change-password` | Authentifié | Modification sécurisée du mot de passe avec validation de l'ancien. |
+
+#### Exemple de requête `POST /api/auth/login` :
 ```json
 {
-  "matricule": "24GLO01IU",
-  "password": "motdepasse"
+  "identifiant": "admin@iut.cm",
+  "password": "admin123"
 }
 ```
 
-Réponse en cas de succès :
+#### Exemple de réponse réussie (200 OK) :
 ```json
 {
   "success": true,
+  "message": "Connexion réussie.",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "redirectTo": "/admin",
   "user": {
     "id": 1,
-    "nom": "...",
-    "prenom": "...",
-    "matricule": "...",
-    "cycle": "DUT",
-    "niveau": "2",
-    "filiere": "...",
-    "id_parcours": 8,
-    "parcours": "...",
-    "matieres": [
-      { "code_matiere": "...", "nom_matiere": "...", "semestre": "S3", "note_cc": null, "note_tp": null, "note_synthese": null }
-    ]
+    "nom": "Directeur Admin",
+    "identifiant": "admin@iut.cm",
+    "role": "admin"
   }
 }
 ```
 
-Réponse en cas d'échec : `success: false` avec un code HTTP 401 (identifiants incorrects) ou 403 (compte désactivé).
+### 7.2 Structure académique (`/api/structure`)
 
-**GET `/Controllers/etudiantControllers/get_edt.php?id_parcours=8&niveau=2`**
-
-Renvoie la liste des emplois du temps (`titre`, `url_fichier`, `date_publication`) ciblant ce parcours ou tous les étudiants, filtrés par niveau.
-
-**GET `/Controllers/etudiantControllers/get_docs.php?id_parcours=8&niveau=2`**
-
-Renvoie la liste des documents de cours et administratifs.
-
-**GET `/Controllers/etudiantControllers/get_notifications.php?id_parcours=8&niveau=2`**
-
-Renvoie la liste des notifications (`titre`, `body`, `date`, `type_alerte`).
-
-**POST `/Controllers/etudiantControllers/update_password.php`**
-
-Corps de la requête (JSON) :
-```json
-{
-  "id_user": 1,
-  "old_password": "ancien",
-  "new_password": "nouveau"
-}
-```
-
-### 6.2 Endpoints utilisés par l'espace admin
-
-Tous préfixés par `/Controllers/adminControllers/`.
-
-| Fichier | Méthode | Rôle |
+| Méthode | Route | Description |
 |---|---|---|
-| `get_structure.php` | GET | Renvoie cycles, filières ou parcours selon le paramètre `type` et `id` (utilisé pour les listes en cascade). |
-| `get_structure_etudiants.php` | GET | Renvoie toute la hiérarchie cycles/filières/parcours en une seule requête. |
-| `get_etudiants.php` | GET | Liste des étudiants actifs, avec filtres optionnels `cycle`, `filiere`, `parcours`, `niveau`. |
-| `get_matieres.php` | GET | Liste des matières affectées à un `parcours` et un `niveau`. |
-| `inscriptionEtudiants.php` | POST | Création d'un étudiant. Le mot de passe généré automatiquement est le nom en minuscules sans espace suivi de l'année courante. |
-| `update_student.php` | POST | Mise à jour des informations d'un étudiant. |
-| `api_delete.php` | POST | Désactivation d'un étudiant (met `est_actif` à 0, ne supprime pas la ligne). |
-| `gestion_prof_process.php` | POST | Création d'un professeur et affectation de matières. |
-| `upload_document.php` | POST | Envoi d'un document PDF avec ciblage des destinataires. |
-| `send_annonce.php` | POST | Envoi d'une annonce/notification avec ciblage des destinataires. |
-| `disconnect.php` | POST | Déconnexion de l'administrateur. |
+| `GET` | `/api/structure` | Arborescence complète de l'établissement (cycles, filières, parcours). |
+| `GET` | `/api/structure/cycles` | Liste des cycles (BTS, DUT, LICENCE). |
+| `GET` | `/api/structure/filieres?cycle=2` | Liste des filières d'un cycle donné. |
+| `GET` | `/api/structure/parcours?filiere=3`| Liste des parcours d'une filière donnée. |
+| `GET` | `/api/structure/matieres?semestre=S3` | Liste des unités d'enseignement d'un semestre. |
 
-### 6.3 Point d'entrée de connexion du personnel
+### 7.3 Espace Administration Web (`/api/web/admin`)
 
-**POST `/Controllers/authController.php`**
+*Toutes ces routes nécessitent un token porteur du rôle `admin`.*
 
-Reçoit `email` et `password` en formulaire (`multipart/form-data` ou `application/x-www-form-urlencoded`). Vérifie d'abord dans la table `admins`, puis dans la table `professeurs`. Renvoie une URL de redirection différente selon le rôle trouvé.
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/web/admin/stats` | Métriques KPI globales (étudiants inscrits, actifs, professeurs, docs, annonces). |
+| `GET` | `/api/web/admin/etudiants` | Liste filtrée des étudiants (`cycle`, `filiere`, `parcours`, `niveau`, `search`, `actif`). |
+| `POST` | `/api/web/admin/etudiants` | Inscription d'un nouvel étudiant avec matricule unique et mot de passe bcrypt. |
+| `PUT` | `/api/web/admin/etudiants/:id` | Mise à jour des informations académiques d'un étudiant. |
+| `PATCH` | `/api/web/admin/etudiants/:id/toggle-status` | Basculement actif / inactif du compte étudiant. |
+| `GET` | `/api/web/admin/professeurs` | Liste du corps professoral et des responsabilités pédagogiques. |
+| `POST` | `/api/web/admin/professeurs` | Création d'un compte enseignant ou désignation de responsable. |
+| `GET` | `/api/web/admin/professeurs/:id/assignments` | Matières attribuées à un enseignant. |
+| `POST` | `/api/web/admin/assignments` | Affectation d'un enseignant à une matière, un niveau et un parcours. |
+| `DELETE` | `/api/web/admin/assignments/:id` | Suppression d'une affectation de matière. |
+| `GET` | `/api/web/admin/annonces` | Historique des communications avec taux d'ouverture et destinataires. |
+| `POST` | `/api/web/admin/annonces` | Publication d'une annonce ciblée (par cycle, filière, parcours ou étudiant). |
+| `GET` | `/api/web/admin/documents` | Liste des documents publiés avec statistiques de distribution. |
+| `POST` | `/api/web/admin/documents` | Téléversement d'un document PDF avec ciblage de promotion (`multipart/form-data`). |
+| `DELETE` | `/api/web/admin/documents/:id` | Suppression d'un document publié. |
 
-### 6.4 Endpoints plus anciens (mysqli)
+### 7.4 Espace Enseignant Web (`/api/web/enseignant`)
 
-Ces endpoints existent mais utilisent un style de code plus ancien et moins sécurisé. Ils sont documentés ici pour information, mais il est recommandé de les migrer progressivement vers le style PDO.
+*Nécessite le rôle `enseignant` ou `responsable`.*
 
-`Views/responsablePedagogique/controllers/` :
-- `not.php` : envoi de notification par le responsable pédagogique.
-- `note.php` : saisie d'une note pour un étudiant (via son matricule et le code de la matière).
-- `emt.php` : envoi d'un emploi du temps (version simplifiée).
-- `notification.php` : autre variante d'envoi de notification.
-- `upload_document.php` : envoi de document PDF ciblé par parcours.
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/web/enseignant/assignments` | Liste des cours et matières affectés à l'enseignant connecté. |
+| `GET` | `/api/web/enseignant/notes?id_matiere=...&id_parcours=...` | Liste d'émargement et notes actuelles des étudiants de la classe. |
+| `POST` | `/api/web/enseignant/notes` | Enregistrement par lot des notes (CC, TP, Synthèse) avec validation. |
+| `POST` | `/api/web/enseignant/communiques` | Envoi d'un communiqué officiel aux classes affectées. |
+| `GET` | `/api/web/enseignant/documents` | Liste des supports de cours mis à disposition par l'enseignant. |
+| `POST` | `/api/web/enseignant/documents` | Dépôt d'un polycopié ou d'une fiche de TD en format PDF. |
 
-`Views/enseignant/api/` :
-- `notes.php` : ajout et recherche de notes.
-- `communiques.php` : envoi et liste des communiqués.
-- `documents.php` : upload et liste de fiches TD.
-- `data.php` : liste des filières, parcours et matières.
-- `deconnexion.php` : déconnexion de l'enseignant.
+### 7.5 Espace Responsable Pédagogique Web (`/api/web/responsable`)
 
----
+*Nécessite le rôle `responsable` (ou `admin`).*
 
-## 7. Interfaces web (Admin, Enseignant, Responsable pédagogique)
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/web/responsable/overview` | Statistiques du département (effectifs, liste des parcours de formation). |
+| `GET` | `/api/web/responsable/etudiants` | Registre nominatif des étudiants de la filière. |
+| `GET` | `/api/web/responsable/notes-summary` | Synthèse des moyennes de promotion et notes minimales/maximales par UE. |
+| `POST` | `/api/web/responsable/edt` | Téléversement et publication de l'emploi du temps (EDT) pour un parcours. |
+| `POST` | `/api/web/responsable/notifications` | Publication d'une circulaire ou note de service de département. |
 
-### 7.1 Espace administrateur
+### 7.6 Application Mobile Étudiant (`/api/mobile`)
 
-Accès protégé par la variable de session `$_SESSION['admin']`. Toute page de cet espace commence par cette vérification :
-
-```php
-session_start();
-if (empty($_SESSION['admin'])) {
-    header('Location: ../../index.php');
-    exit;
-}
-```
-
-Pages principales :
-- `index.php` : tableau de bord avec des cartes vers les autres sections.
-- `gestion_etudiants.php` : formulaire de création d'étudiant avec des listes déroulantes en cascade (cycle, puis filière, puis parcours, puis niveau), et un tableau des étudiants existants avec filtres.
-- `gestion_profs.php` : formulaire de création de professeur, avec un bloc conditionnel qui apparaît si le rôle choisi est "Responsable Pédagogique", et une section pour affecter des matières via des filtres en cascade.
-- `envoi_documents.php` : formulaire d'envoi de document PDF avec ciblage des destinataires (tous, cycle, filière, parcours, étudiant spécifique), et historique des 4 derniers documents envoyés.
-- `annonces.php` : identique à `envoi_documents.php` mais pour les annonces textuelles.
-
-Le fichier `js/communication.js` gère la logique commune entre `envoi_documents.php` et `annonces.php` : il détecte automatiquement lequel des deux formulaires est présent sur la page (en vérifiant la présence d'un input de type fichier) pour appeler le bon contrôleur PHP.
-
-### 7.2 Espace enseignant
-
-Accès protégé par la variable de session `$_SESSION['user']`, avec un indicateur `is_responsable` calculé lors de la connexion. Cet espace utilise des pages HTML statiques qui appellent des scripts PHP dans `api/` via fetch.
-
-Ce style est différent de l'espace admin : au lieu de contrôleurs individuels par action, chaque fichier PHP dans `api/` gère plusieurs actions distinguées par un paramètre `action` dans l'URL (exemple : `communiques.php?action=send` ou `communiques.php?action=list`).
-
-### 7.3 Espace responsable pédagogique
-
-Accès également protégé par `$_SESSION['user']`, avec redirection différente si `is_responsable` est vrai. Cet espace a deux pages principales :
-- `notif.php` : formulaire d'envoi de notification, avec un menu déroulant dynamique en JavaScript qui affiche un champ supplémentaire selon que la cible est "Tous", "Parcours" ou "Étudiant".
-- `doc.php` : formulaire à deux onglets (Notes, Emploi du temps) géré par un système d'onglets en JavaScript pur.
-
-Les contrôleurs de cet espace, dans `controllers/`, sont dans un style ancien avec `mysqli` et parfois des requêtes SQL construites par concaténation directe de variables (voir section sur les problèmes connus).
+| Méthode | Route | Rôle requis | Description |
+|---|---|---|---|
+| `POST` | `/api/mobile/login` | Public | Authentification directe de l'étudiant avec matricule et mot de passe. |
+| `GET` | `/api/mobile/edt` | Étudiant | Emplois du temps ciblant le parcours et le niveau de l'étudiant connecté. |
+| `GET` | `/api/mobile/docs` | Étudiant | Documents administratifs et supports de cours destinés à l'étudiant. |
+| `GET` | `/api/mobile/notifications` | Étudiant | Boîte de réception des annonces avec statut de lecture (`est_lu`). |
+| `PATCH` | `/api/mobile/notifications/:id/read` | Étudiant | Accusé de lecture marquant la notification comme consultée. |
+| `GET` | `/api/mobile/notes` | Étudiant | Relevé des évaluations par semestre avec moyennes pondérées. |
+| `GET` | `/api/mobile/profile` | Étudiant | Fiche d'identification et situation académique de l'étudiant. |
+| `POST` | `/api/mobile/update-password` | Étudiant | Changement autonome du mot de passe étudiant. |
 
 ---
 
-## 8. Application mobile (React Native / Expo)
+## 8. Refonte du Frontend Web
 
-### 8.1 Point d'entrée et navigation
+L'application web est hébergée dans le dossier `frontend/web`. Développée en **React 18** sous **Vite 6**, elle remplace l'ancien assemblage de pages PHP hétérogènes par une SPA performante et unifiée.
 
-Le fichier `app/index.js` enregistre le composant racine `App` auprès d'Expo. Le fichier `app/App.js` définit la structure de navigation :
+### 8.1 Palette centralisée issue de l'espace admin d'origine
 
-```
-NavigationContainer
-  └── Stack.Navigator (RootNavigator)
-        ├── Si aucun utilisateur connecté : LoginScreen
-        └── Si utilisateur connecté :
-              ├── MainTabs (Tab.Navigator)
-              │     ├── Accueil
-              │     ├── Planning
-              │     ├── Académique
-              │     ├── Docs & Stages
-              │     └── Profil
-              ├── notification (écran empilé, hors onglets)
-              └── newPassword (écran empilé, hors onglets)
-```
+Les styles et variables CSS sont extraits fidèlement de la charte de l'espace admin historique (`backend_api/Views/admin/css/global.css`) et centralisés dans [frontend/web/tailwind.config.js](file:///home/yokomi/mon-iut/frontend/web/tailwind.config.js) et [frontend/web/src/theme/colors.js](file:///home/yokomi/mon-iut/frontend/web/src/theme/colors.js) :
 
-La bascule entre l'écran de connexion et les onglets principaux se fait automatiquement en fonction de la valeur de `user` dans `AuthContext`. Il n'y a pas de vérification de jeton ou de session persistante : dès que `user` est non nul, l'utilisateur est considéré comme connecté.
+| Identifiant | Code Hexadécimal | Usage dans l'application |
+|---|---|---|
+| `iut-orange` | `#f97616` | Boutons d'action prioritaires, soulignement des titres (`.admin-page-title`), badges actifs |
+| `iut-orange-hover` | `#e6660b` | État hover des éléments orangés |
+| `iut-blue` | `#1e1b4b` | Titres majeurs, boutons secondaires, navigation de tête, texte IUT |
+| `iut-blue-hover` | `#312e81` | État hover des éléments bleu marine |
+| `iut-bg` | `#f0f0f0` / `#f8fafc` | Fond de page épuré |
+| `iut-surface` | `#ffffff` | Cartes, tableaux et formulaires |
+| `iut-text-dark` | `#333333` | Corps de texte et étiquettes |
+| `iut-text-grey` | `#666666` | Métadonnées et textes secondaires |
+| `iut-border` | `#dddddd` / `#e2e8f0` | Lignes de tableaux et séparateurs |
+| `iut-success` | `#16a34a` | Statut actif, semestres validés |
+| `iut-danger` | `#dc2626` | Alertes d'erreur, suppression, rattrapage |
 
-### 8.2 Gestion de l'authentification (`AuthContext.js`)
+### 8.2 Composants réutilisables et accessibilité
 
-Le contexte expose `user`, `setUser`, `login` et `logout`. Le login stocke simplement l'objet utilisateur renvoyé par l'API dans le state React. Il n'y a pas d'utilisation d'`AsyncStorage` pour la persistance entre les sessions de l'application : si l'application est fermée puis rouverte, l'utilisateur doit se reconnecter (une note dans le code de `logout()` mentionne explicitement que cette persistance devrait être ajoutée plus tard).
+La bibliothèque de composants (`frontend/web/src/components/common/`) standardise l'expérience utilisateur :
+- `Button` : Déclinaisons `primary`, `secondary`, `outline`, `danger`, `ghost` avec états de chargement (`isLoading`) et focus visible.
+- `Input` et `Select` : Étiquettes explicites, accessibilité clavier et affichage des messages d'erreur.
+- `Table` : Tableau responsive avec en-têtes contrastés, états de survol et affichage des états vides.
+- `Modal` : Boîte de dialogue accessible fermable à la touche Échap et au clic extérieur.
+- `Badge` : Indicateurs d'état aux contrastes validés.
+- `Alert` : Bannières de notification d'information, de succès, d'avertissement et d'erreur.
+- `Loader` et `EmptyState` : Rendu des chargements et des collections vides sans aucun emoji.
 
-### 8.3 Configuration de l'API (`config/api.js`)
+### 8.3 Règle absolue Zéro Emoji
 
-Toutes les URL de l'API mobile sont construites à partir d'une seule adresse IP :
+Conformément aux spécifications, **aucun emoji** n'est présent dans le code source de l'interface (titres, boutons, notifications, messages ou placeholders). Toutes les représentations graphiques s'appuient sur les icônes vectorielles SVG de **Lucide React**.
 
+### 8.4 Client HTTP Axios et intercepteur auto-refresh
+
+Le client HTTP [frontend/web/src/api/client.js](file:///home/yokomi/mon-iut/frontend/web/src/api/client.js) implémente une file d'attente (queue) avec rafraîchissement transparent :
+- Chaque requête sortante injecte automatiquement l'en-tête `Authorization: Bearer <accessToken>`.
+- En cas de réponse **401 Unauthorized** (expiration du token d'accès), l'intercepteur suspend la requête, contacte `/api/auth/refresh` avec le refresh token stocké, met à jour le token en cache et rejoue automatiquement la requête d'origine sans déconnecter l'utilisateur.
+
+---
+
+## 9. Refonte de l'Application Mobile
+
+L'application mobile réside dans `frontend/mobile`. Elle est conçue sous **React Native** et le runtime **Expo 54**.
+
+### 9.1 Architecture de navigation unifiée (React Navigation)
+
+Le projet abandonne les structures concurrentes au profit d'une **navigation unifiée sous React Navigation** (`@react-navigation/native`) configurée dans [frontend/mobile/src/navigation/AppNavigator.js](file:///home/yokomi/mon-iut/frontend/mobile/src/navigation/AppNavigator.js) :
+- **Stack racine (`RootNavigator`)** :
+  - Si aucun utilisateur connecté : `LoginScreen`.
+  - Si connecté : `MainTabs`, `NotificationScreen` et `NewPasswordScreen`.
+- **Barre d'onglets principale (`MainTabs`)** :
+  - **Accueil** (icône `home`)
+  - **Planning** (icône `calendar`)
+  - **Académique** (icône `book-open`)
+  - **Docs & Stages** (icône `file-text`)
+  - **Profil** (icône `user`)
+
+### 9.2 Persistance de session locale (AsyncStorage)
+
+Le contexte [frontend/mobile/src/context/AuthContext.js](file:///home/yokomi/mon-iut/frontend/mobile/src/context/AuthContext.js) sauvegarde l'état de session dans le stockage persistant `@react-native-async-storage/async-storage` :
+- Au lancement de l'application, les tokens et les données de l'étudiant sont automatiquement chargés.
+- Une vérification de validité en arrière-plan interroge `/api/auth/me` pour s'assurer que le compte est toujours actif.
+- Lors de la déconnexion, les clés de session sont purgées et l'utilisateur est ramené sur l'écran d'authentification.
+
+### 9.3 Configuration statique sans variables d'environnement
+
+Conformément à la contrainte stricte du cahier des charges, **l'application mobile ne dépend d'aucun fichier `.env`**. L'URL de base de l'API est définie statiquement dans [frontend/mobile/src/config/api.js](file:///home/yokomi/mon-iut/frontend/mobile/src/config/api.js) :
 ```javascript
-export const IP_ADRESS = "192.168.184.88:80";
-export const BASE_URL = `http://${IP_ADRESS}/mon-iut`;
+const IS_PRODUCTION = false;
+const LOCAL_API_HOST = 'http://10.0.2.2:5000/api';
+const PROD_API_HOST = 'https://mon-iut-api.onrender.com/api';
+export const API_BASE_URL = IS_PRODUCTION ? PROD_API_HOST : LOCAL_API_HOST;
 ```
 
-C'est le point le plus important à modifier lors de la mise en route du projet en local (voir section 11).
+### 9.4 Écrans et parcours utilisateur
 
-### 8.4 Écrans principaux
-
-`LoginScreen.js` : formulaire de connexion avec matricule et mot de passe, appel à `login.php`, et stockage du résultat dans le contexte via `setUser`.
-
-`AccueilScreen.js` : écran d'accueil affichant le nom de l'étudiant, sa filière, son cycle et son niveau, avec des raccourcis vers le planning et les documents.
-
-`PlanningScreen.js` : liste des emplois du temps disponibles. Chaque fiche vérifie si le fichier PDF est déjà présent localement (via `expo-file-system`). Si oui, un appui ouvre directement le fichier (avec `IntentLauncher` sur Android, ou le menu de partage natif sur iOS). Si non, un appui déclenche le téléchargement.
-
-`AcademiqueScreen.js` : liste des matières par semestre, avec calcul et affichage de la moyenne pondérée et du statut de validation de chaque UE.
-
-`StageScreen.js` : deux onglets. Le premier redirige vers le portail externe de gestion des stages. Le second affiche les documents de cours (filtrés par matière) et les documents administratifs, avec le même mécanisme de téléchargement/ouverture que le planning.
-
-`ProfileScreen.js` : fiche d'identité de l'étudiant, accès à l'écran de changement de mot de passe, et bouton de déconnexion avec une fenêtre modale de confirmation.
-
-`secondScreens/NotificationScreen.js` : liste des notifications, avec un style visuel différent selon le type (`URGENT`, `INFO`, ou autre).
-
-`secondScreens/newPasswordScreen.js` : formulaire de changement de mot de passe en trois champs (ancien, nouveau, confirmation).
-
-### 8.5 Dépendances importantes du mobile
-
-D'après `package.json` :
-- `expo` (SDK 54) : environnement de développement et de build.
-- `expo-router` : présent dans les dépendances mais la navigation active du projet utilise `@react-navigation/*` (Stack et Bottom Tabs), pas le système de fichiers d'Expo Router. Un développeur qui voudrait migrer vers Expo Router devrait revoir toute la structure de navigation actuelle.
-- `expo-file-system` : téléchargement et vérification de présence des fichiers PDF en local.
-- `expo-sharing` et `expo-intent-launcher` : ouverture des fichiers PDF téléchargés.
-- `@react-native-firebase/*` : présent dans les dépendances (app, auth, firestore) mais non utilisé dans le code actuel des écrans fournis. Cela suggère une intégration Firebase prévue ou en cours, à vérifier avec l'équipe avant de l'utiliser ou de la retirer.
-- `@react-three/fiber`, `@react-three/drei`, `three` : présents dans les dépendances, sans utilisation visible dans les écrans actuels. Probablement liés à une fonctionnalité expérimentale ou abandonnée.
+- `LoginScreen.js` : Formulaire sobre d'authentification par matricule avec affichage sécurisé du mot de passe.
+- `AccueilScreen.js` : Vue synthétique de l'étudiant, carte de statut, boutons d'accès rapide et dernier communiqué officiel.
+- `PlanningScreen.js` : Liste des emplois du temps avec bouton de consultation PDF.
+- `AcademiqueScreen.js` : Onglets par semestre, consultation des notes (CC, TP, Synthèse) et calcul instantané de la moyenne semestrielle.
+- `DocumentsScreen.js` : Filtre par catégorie (Tous, Administratif, Cours) et téléchargement des documents officiels.
+- `ProfileScreen.js` : Récapitulatif du cursus (cycle, filière, parcours, niveau) et accès au changement de mot de passe.
+- `NotificationScreen.js` : Liste des annonces reçues avec pastille d'état non lu et marquage interactif.
+- `NewPasswordScreen.js` : Formulaire de mise à jour sécurisée du mot de passe.
 
 ---
 
-## 9. Authentification et sessions
+## 10. Variables d'Environnement
 
-### 9.1 Authentification du personnel (admin, enseignant, responsable pédagogique)
+Le projet documente ses variables d'environnement exclusivement dans les fichiers `.env.example` dédiés :
 
-Le flux est le suivant :
+### 10.1 Backend (`backend/.env.example`)
+```env
+# Port d'écoute (Render attribue un port dynamique automatiquement)
+PORT=5000
+NODE_ENV=development
 
-1. Le personnel se connecte via `backend_api/index.php`, qui envoie `email` et `password` à `Controllers/authController.php`.
-2. Le contrôleur vérifie d'abord dans `admins`. Si trouvé, il stocke l'admin dans `$_SESSION['admin']` et redirige vers `Views/admin/index.php`.
-3. Sinon, il vérifie dans `professeurs`. Si trouvé, il stocke le professeur dans `$_SESSION['user']`, calcule `is_responsable` à partir du champ `niveau_responsabilite`, et redirige soit vers `Views/responsablePedagogique/index.php` (si responsable), soit vers `Views/enseignant/index.html` (sinon).
-4. Si rien n'est trouvé, un message d'erreur est renvoyé.
+# Base de données (MySQL local via XAMPP ou TiDB Cloud en production)
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=mon-iut
+DB_SSL=false
 
-Les mots de passe sont stockés et comparés en clair dans la base de données, sans hachage. C'est un point de sécurité important à corriger avant toute mise en production réelle (voir section 12).
+# Clés secrètes JWT (A remplacer impérativement en production)
+JWT_SECRET=super_secret_jwt_access_key_change_me_in_production_12345
+JWT_REFRESH_SECRET=super_secret_jwt_refresh_key_change_me_in_production_67890
+JWT_ACCESS_EXPIRATION=1h
+JWT_REFRESH_EXPIRATION=7d
+BCRYPT_ROUNDS=10
 
-### 9.2 Authentification des étudiants (mobile)
+# Configuration CORS (origines autorisées séparées par des virgules)
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000,https://mon-iut-web.vercel.app
 
-Le flux est plus simple : l'application mobile envoie le matricule et le mot de passe à `login.php`, qui compare directement avec la valeur stockée en base (également en clair). En cas de succès, toutes les informations de l'étudiant, y compris ses matières et ses notes, sont renvoyées en une seule réponse et stockées dans le contexte React côté mobile.
+# Limitation de débit (Rate Limiting)
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=200
+AUTH_RATE_LIMIT_MAX=15
 
-Il n'y a pas de jeton d'authentification (pas de JWT, pas de session HTTP côté mobile). Chaque requête ultérieure vers l'API (emploi du temps, documents, notifications) transmet directement l'identifiant du parcours et le niveau de l'étudiant en paramètre d'URL, sans revérifier l'identité de l'appelant.
-
----
-
-## 10. Installation et mise en route
-
-### 10.1 Prérequis
-
-- Un serveur PHP avec Apache (ou équivalent), par exemple via XAMPP, WAMP ou MAMP.
-- MySQL ou MariaDB.
-- Node.js et npm pour l'application mobile.
-- L'outil Expo CLI (installé automatiquement via `npx expo`).
-- Un téléphone avec l'application Expo Go, ou un émulateur Android/iOS, pour tester l'application mobile.
-
-### 10.2 Mise en route du backend
-
-1. Copier le dossier `backend_api` dans le répertoire servi par le serveur web local (par exemple `htdocs/mon-iut` pour XAMPP), de sorte que l'URL de base soit `http://localhost/mon-iut`.
-2. Créer une base de données nommée `mon-iut` dans phpMyAdmin ou en ligne de commande.
-3. Importer le fichier `backend_api/Models/mon-iut.sql` dans cette base.
-4. Vérifier les identifiants de connexion dans `backend_api/Models/function.php` (par défaut : hôte `localhost`, utilisateur `root`, mot de passe vide). Adapter si l'environnement local utilise d'autres identifiants.
-5. Vérifier également les identifiants dans `backend_api/Views/responsablePedagogique/controllers/connbd.php` et `backend_api/Views/enseignant/config.php`, qui doivent pointer vers la même base.
-6. Ouvrir `http://localhost/mon-iut/index.php` dans un navigateur pour vérifier que la page de connexion s'affiche.
-
-### 10.3 Mise en route de l'application mobile
-
-1. Se placer dans le dossier `mobile_app`.
-2. Installer les dépendances :
+# Uploads
+UPLOAD_DIR=uploads/documents
+MAX_FILE_SIZE_MB=15
 ```
-npm install
+
+### 10.2 Frontend Web (`frontend/web/.env.example`)
+```env
+# URL d'accès à l'API Backend Express.js
+# En local :
+VITE_API_URL=http://localhost:5000/api
+
+# En production sur Vercel :
+# VITE_API_URL=https://mon-iut-api.onrender.com/api
 ```
-3. Modifier l'adresse IP dans `mobile_app/app/config/api.js` pour qu'elle corresponde à l'adresse IP locale de la machine qui héberge le backend (voir section 11 pour trouver cette adresse).
-4. Démarrer le serveur de développement Expo :
+
+### 10.3 Mobile : absence de variables d'environnement
+
+L'application mobile n'utilise ni variables d'environnement ni fichier `.env`. Toute modification d'hôte réseau s'effectue dans `frontend/mobile/src/config/api.js`.
+
+---
+
+## 11. Installation & Lancement en Développement
+
+### 11.1 Prérequis
+- **Node.js** v20.x ou supérieur
+- **npm** v10.x ou supérieur
+- Un serveur **MySQL** (ex: via XAMPP, MariaDB local ou conteneur Docker)
+
+### 11.2 Initialisation de la base de données
+1. Démarrez votre serveur MySQL local.
+2. Créez la base de données :
+   ```sql
+   CREATE DATABASE `mon-iut` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+   ```
+3. Copiez le fichier d'environnement backend :
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
+4. Exécutez le script d'initialisation et d'amorçage :
+   ```bash
+   npm run init-db
+   ```
+   Ce script crée l'ensemble des 13 tables relationnelles et insère les données de test avec mots de passe chiffrés par bcrypt.
+
+### 11.3 Démarrage des services
+
+Pour un confort optimal, les services se lancent dans trois terminaux distincts :
+
+**Terminal 1 : Backend Express.js**
+```bash
+npm run dev:backend
+# Le serveur écoute sur http://localhost:5000
+# Swagger OpenAPI interactif sur http://localhost:5000/api-docs
+# Contrôle de santé sur http://localhost:5000/health
 ```
-npx expo start
+
+**Terminal 2 : Frontend Web (React + Vite)**
+```bash
+cp frontend/web/.env.example frontend/web/.env
+npm run dev:web
+# L'interface web s'ouvre sur http://localhost:5173
 ```
-5. Scanner le QR code avec l'application Expo Go, ou lancer un émulateur.
 
-### 10.4 Comptes de test disponibles dans l'export SQL fourni
+**Terminal 3 : Application Mobile (Expo)**
+```bash
+npm run dev:mobile
+# Lance le serveur Metro Bundler pour Expo Go ou émulateur
+```
 
-D'après le fichier `mon-iut.sql`, les comptes suivants existent déjà :
+### 11.4 Comptes de test disponibles
 
-Étudiants (mot de passe en clair) :
-- Matricule `24GLO01IU`, mot de passe `abakar2026`.
-- Matricule `22GLO`, mot de passe `konai2026`.
-- Matricule `25GLO77IU`, mot de passe `talla2026`.
-
-Professeurs :
-- `kani@gmail.com`, mot de passe `123456` (enseignant simple).
-- `dassi@gmail.com`, mot de passe `123456` (responsable pédagogique, `niveau_responsabilite` = 2).
-- `batoure@gmail.com`, mot de passe `123456` (enseignant simple).
-
-Il n'y a pas de compte administrateur préconfiguré visible dans l'export fourni : il faudra en créer un manuellement dans la table `admins` pour tester l'espace admin.
-
----
-
-## 11. Configuration réseau entre le mobile et le backend
-
-C'est le point qui pose le plus souvent problème lors de la prise en main du projet, car l'application mobile ne peut pas utiliser `localhost` pour contacter le backend : `localhost` sur un téléphone ou un émulateur désigne l'appareil lui-même, pas la machine de développement.
-
-### 11.1 Étapes à suivre
-
-1. S'assurer que le téléphone (ou l'émulateur) et l'ordinateur qui héberge le backend PHP sont connectés au même réseau Wi-Fi.
-2. Trouver l'adresse IP locale de l'ordinateur :
-   - Sous Windows : ouvrir une invite de commande et taper `ipconfig`, chercher la ligne "Adresse IPv4".
-   - Sous macOS ou Linux : taper `ifconfig` ou `ip addr`, chercher l'adresse de l'interface réseau active (souvent au format `192.168.x.x`).
-3. Reporter cette adresse dans `mobile_app/app/config/api.js`, à la place de la valeur actuelle `192.168.184.88`.
-4. S'assurer que le pare-feu de l'ordinateur autorise les connexions entrantes sur le port utilisé par le serveur PHP (généralement le port 80).
-5. Redémarrer le serveur Expo après modification de ce fichier, car les changements dans `config/api.js` ne sont pas toujours rechargés à chaud correctement pour toutes les valeurs exportées.
-
-### 11.2 Pourquoi cette adresse doit être modifiée par chaque développeur
-
-L'adresse IP locale actuellement enregistrée dans le projet (`192.168.184.88`) correspond au réseau du dernier développeur qui l'a testée. Chaque nouveau développeur doit la remplacer par sa propre adresse IP locale pour que l'application mobile puisse atteindre son backend.
+| Rôle | Identifiant / Matricule | Mot de passe | Espace attribué |
+|---|---|---|---|
+| **Administrateur** | `admin@iut.cm` | `admin123` | `/admin` |
+| **Responsable Pédagogique (GIN)** | `dassi@gmail.com` | `123456` | `/responsable` |
+| **Enseignant** | `kani@gmail.com` | `123456` | `/enseignant` |
+| **Étudiant (GLO Niveau 2)** | `24GLO01IU` | `abakar2026` | Application Mobile |
+| **Étudiant (IAB Niveau 2)** | `22GLO` | `konai2026` | Application Mobile |
+| **Étudiant (GLO Niveau 1)** | `25GLO77IU` | `talla2026` | Application Mobile |
 
 ---
 
-## 12. Problèmes connus et dette technique
+## 12. Configuration Réseau Mobile en Local
 
-Cette section liste les points qui méritent une attention particulière ou une correction avant une mise en production.
+Pour que l'application mobile puisse contacter le serveur backend Express.js local, ajustez la constante dans [frontend/mobile/src/config/api.js](file:///home/yokomi/mon-iut/frontend/mobile/src/config/api.js) selon votre contexte de test :
 
-### 12.1 Sécurité
-
-- Les mots de passe sont stockés en clair dans la base de données, aussi bien pour les étudiants que pour le personnel. Il est recommandé d'utiliser `password_hash()` et `password_verify()` de PHP pour hacher les mots de passe avant stockage, et d'ajouter un script de migration pour les comptes existants.
-- Certains contrôleurs anciens (`Views/responsablePedagogique/controllers/note.php`, par exemple) construisent des requêtes SQL par concaténation directe de variables provenant de `$_POST`, ce qui expose à des injections SQL. Ces requêtes doivent être réécrites avec des requêtes préparées, à l'image de ce qui est déjà fait dans `Controllers/etudiantControllers/` et `Controllers/adminControllers/`.
-- Il n'existe pas de jeton d'authentification pour les appels API de l'application mobile. N'importe quel appareil peut appeler `get_edt.php`, `get_docs.php` ou `get_notifications.php` avec n'importe quel `id_parcours`, sans prouver qu'il correspond à un étudiant réellement connecté. Une amélioration possible serait d'introduire un jeton (par exemple un JWT) renvoyé à la connexion, à transmettre ensuite dans chaque requête.
-
-### 12.2 Incohérences fonctionnelles à vérifier
-
-- Les endpoints `get_edt.php`, `get_docs.php` et `get_notifications.php` filtrent directement sur les colonnes `cible_type` et `cible_id` des tables `documents` et `notifications`, sans consulter les tables de liaison `document_destinataires` et `notification_destinataires`. Cela signifie que le statut de lecture (`est_lu`) présent dans `notification_destinataires` n'est actuellement pas exploité côté mobile, et que la liste des destinataires réels (calculée au moment de l'envoi) n'est pas utilisée pour l'affichage. Il faut décider si l'affichage doit se baser sur le ciblage brut (comme actuellement) ou sur la liste de destinataires déjà calculée.
-- Dans `backend_api/Views/responsablePedagogique/controllers/not.php`, le cas `cible_type = 'ALL'` contient une requête SQL avec deux clauses `WHERE` consécutives, ce qui est une erreur de syntaxe SQL (`WHERE e.id_parcours = p.id WHERE e.est_actif = 1 ...`). Cette route doit être corrigée avant d'être utilisée.
-- Dans `gestion_profs.php` (interface admin), la requête de liste des professeurs utilise `p.idFiliere`, alors que la table `professeurs` dans le schéma SQL fourni ne contient pas de colonne `idFiliere` (le lien entre un professeur responsable et sa filière semble en réalité géré via la colonne `id_responsable` de la table `filieres`). Ce point doit être clarifié et corrigé pour que cette page fonctionne correctement.
-- Le fichier `backend_api/Controllers/adminControllers/update_student.php` utilise un chemin d'inclusion suspect : `require_once __DIR__ . '../../Models/function.php';` (il manque un séparateur après `__DIR__`, ce qui peut provoquer un chemin invalide selon le système d'exploitation). Il est préférable d'écrire `__DIR__ . '/../../Models/function.php'`.
-
-### 12.3 Dépendances mobiles non utilisées
-
-Le fichier `package.json` de l'application mobile contient des dépendances liées à Firebase (`@react-native-firebase/app`, `@react-native-firebase/auth`, `@react-native-firebase/firestore`) et à la 3D (`@react-three/fiber`, `@react-three/drei`, `three`) qui n'apparaissent pas utilisées dans les écrans fournis dans ce projet. Avant de les retirer, il convient de vérifier avec l'équipe si elles sont prévues pour une fonctionnalité à venir.
-
-### 12.4 Absence de persistance de session côté mobile
-
-Comme indiqué en section 8.2, la connexion de l'utilisateur n'est pas conservée entre deux ouvertures de l'application. Une intégration d'`AsyncStorage` (déjà présente dans les dépendances du projet) permettrait de résoudre ce point.
+1. **Sur Émulateur Android officiel** :
+   Utilisez l'adresse de bouclage spécifique Android :
+   ```javascript
+   const LOCAL_API_HOST = 'http://10.0.2.2:5000/api';
+   ```
+2. **Sur Simulateur iOS (macOS)** :
+   Utilisez localhost :
+   ```javascript
+   const LOCAL_API_HOST = 'http://localhost:5000/api';
+   ```
+3. **Sur Appareil Physique (via Expo Go et Wi-Fi)** :
+   Le téléphone et l'ordinateur doivent être connectés au même réseau Wi-Fi. Remplacez l'adresse par l'adresse IP locale de votre machine (ex: `192.168.1.45`) :
+   ```javascript
+   const LOCAL_API_HOST = 'http://192.168.1.45:5000/api';
+   ```
 
 ---
 
-## 13. Bonnes pratiques pour contribuer
+## 13. Procédures de Déploiement en Production
 
-Pour tout nouveau développement sur ce projet, il est recommandé de suivre les règles suivantes, afin de converger progressivement vers un code plus homogène et plus sûr.
+### 13.1 Base de données sur TiDB Cloud (Serverless)
 
-### 13.1 Côté backend
+1. Connectez-vous à la console [TiDB Cloud](https://tidbcloud.com/).
+2. Créez un cluster **Serverless** (sélectionnez la région la plus proche de votre backend, par exemple Frankfurt).
+3. Cliquez sur **Connect** et sélectionnez le pilote Node.js.
+4. Récupérez les informations de connexion : hôte (`gateway01.xxx.tidbcloud.com`), port (`4000`), utilisateur (`xxx.root`), mot de passe.
+5. Dans votre environnement local ou CI, définissez temporairement vos variables avec `DB_SSL=true` et exécutez le script d'initialisation :
+   ```bash
+   npm run init-db
+   ```
+   Toutes les tables et index seront instantanément déployés sur le cluster cloud.
 
-- Toujours utiliser PDO avec des requêtes préparées (`$pdo->prepare(...)->execute([...])`), jamais de concaténation de variables utilisateur dans une requête SQL.
-- Toujours inclure `Models/function.php` avec `require_once` pour obtenir la connexion `$pdo`.
-- Toujours répondre en JSON avec `header('Content-Type: application/json')` et la structure `{ success, message, data }`.
-- Utiliser des transactions PDO (`beginTransaction`, `commit`, `rollBack`) dès qu'une opération touche plusieurs tables.
-- Éviter d'ajouter du nouveau code dans le style `mysqli` des anciens contrôleurs. Si une fonctionnalité existante doit être modifiée, en profiter pour la migrer vers PDO.
+### 13.2 Backend Express.js sur Render
 
-### 13.2 Côté mobile
+1. Rendez-vous sur votre tableau de bord [Render](https://render.com/).
+2. Cliquez sur **New > Web Service** et associez le dépôt `Yokomi-YBJ/mon-iut`.
+3. Renseignez les paramètres essentiels :
+   - **Name** : `mon-iut-api`
+   - **Root Directory** : `backend`
+   - **Environment** : `Node`
+   - **Build Command** : `npm install`
+   - **Start Command** : `node server.js`
+4. Configurez les variables d'environnement dans l'onglet **Environment** :
+   - `NODE_ENV` = `production`
+   - `DB_HOST` = `<hote_fourni_par_tidb>`
+   - `DB_PORT` = `4000`
+   - `DB_USER` = `<utilisateur_tidb>`
+   - `DB_PASSWORD` = `<mot_de_passe_tidb>`
+   - `DB_NAME` = `mon-iut`
+   - `DB_SSL` = `true`
+   - `JWT_SECRET` = `<chaine_aleatoire_tres_longue>`
+   - `JWT_REFRESH_SECRET` = `<seconde_chaine_aleatoire_tres_longue>`
+   - `ALLOWED_ORIGINS` = `https://mon-iut-web.vercel.app`
+5. Déployez. Render injecte automatiquement la variable `PORT` dynamique lue par `process.env.PORT` dans `server.js`.
 
-- Centraliser toute nouvelle URL d'API dans `mobile_app/app/config/api.js`, ne jamais écrire une URL en dur dans un écran.
-- Réutiliser le contexte `AuthContext` pour accéder aux informations de l'utilisateur connecté (`useAuth()`), ne pas dupliquer cette logique.
-- Respecter le style visuel existant : fond sombre (`#0F172A`), cartes (`#1E293B`), couleur d'accent ambre/orange (`#F59E0B`), pour garder une cohérence visuelle entre les écrans.
-- Pour tout nouvel écran nécessitant des fichiers téléchargeables, réutiliser le même mécanisme de vérification/téléchargement/ouverture déjà présent dans `PlanningScreen.js` et `StageScreen.js`.
+### 13.3 Frontend Web sur Vercel
 
-### 13.3 Côté base de données
+1. Rendez-vous sur la console [Vercel](https://vercel.com/) et importez le dépôt `Yokomi-YBJ/mon-iut`.
+2. Configurez les réglages du projet :
+   - **Framework Preset** : `Vite`
+   - **Root Directory** : `frontend/web`
+   - **Build Command** : `npm run build`
+   - **Output Directory** : `dist`
+3. Dans **Environment Variables**, déclarez la variable d'API :
+   - `VITE_API_URL` = `https://mon-iut-api.onrender.com/api`
+4. Cliquez sur **Deploy**. L'application est compilée et servie avec mise en cache CDN mondiale.
 
-- Toute nouvelle fonctionnalité de ciblage de destinataires (documents ou notifications) doit respecter le mécanisme déjà en place (`cible_type`, `cible_id`, `niveau_cible`) plutôt que d'en inventer un nouveau.
-- Toute suppression de compte (étudiant ou professeur) doit passer par une désactivation logique (`est_actif = 0`), jamais par une suppression physique de la ligne, afin de conserver l'intégrité des données historiques (notes, documents envoyés).
+### 13.4 Application Mobile pour production (EAS / APK)
+
+1. Ouvrez [frontend/mobile/src/config/api.js](file:///home/yokomi/mon-iut/frontend/mobile/src/config/api.js).
+2. Passez le drapeau de production à vrai :
+   ```javascript
+   const IS_PRODUCTION = true;
+   const PROD_API_HOST = 'https://mon-iut-api.onrender.com/api';
+   ```
+3. Depuis le dossier `frontend/mobile`, générez le paquet d'installation Android (APK) :
+   ```bash
+   cd frontend/mobile
+   npx eas build -p android --profile preview
+   ```
 
 ---
 
-## 14. Glossaire
+## 14. Tests Automatisés & Contrôle Qualité
 
-| Terme | Définition |
-|---|---|
-| Cycle | Niveau général d'étude : BTS, DUT ou LICENCE. |
-| Filière | Grand domaine d'études rattaché à un cycle, par exemple Génie Informatique. |
-| Parcours | Spécialisation à l'intérieur d'une filière, par exemple Génie Logiciel ou Réseaux et Télécommunications. |
-| UE | Unité d'Enseignement, c'est-à-dire une matière évaluée avec une moyenne et un statut de validation. |
-| CC | Contrôle Continu, une des composantes de la note finale d'une matière. |
-| TP | Travaux Pratiques, composante optionnelle de la note finale selon les matières. |
-| Synthèse | Examen final d'une matière, composante la plus importante de la moyenne. |
-| Responsable pédagogique | Un professeur ayant une responsabilité supplémentaire de gestion sur une filière (indiqué par le champ `niveau_responsabilite`). |
-| Cible / Ciblage | Mécanisme qui définit à qui un document ou une notification est destiné (tous, un cycle, une filière, un parcours, ou un étudiant précis). |
-| Soft delete | Désactivation logique d'un enregistrement (mise à 0 d'un champ `est_actif`) plutôt que sa suppression physique. |
-| PDO | PHP Data Objects, extension PHP moderne pour l'accès aux bases de données avec support des requêtes préparées. |
-| mysqli | Extension PHP plus ancienne pour l'accès à MySQL, encore présente dans certaines parties du projet. |
-| Expo | Ensemble d'outils qui simplifie le développement d'applications React Native. |
-| JSON | Format d'échange de données texte utilisé entre le backend et l'application mobile. |
+Le backend intègre une suite de tests automatisés basée sur **Jest** et **Supertest** garantissant le bon fonctionnement des endpoints critiques :
+
+```bash
+npm test
+```
+
+### Couverture des tests :
+- **tests/auth.test.js** :
+  - Endpoint de contrôle de santé `/health`.
+  - Rejet des requêtes de login aux corps vides (400 Bad Request).
+  - Blocage des tentatives de connexion avec mot de passe erroné (401 Unauthorized).
+  - Contrôle d'accès à la route `/api/auth/me` sans token (401) et avec token JWT valide (200 OK).
+  - Validation du rafraîchissement de jeton via `/api/auth/refresh`.
+- **tests/student.test.js** :
+  - Protection de la route `/api/web/admin/etudiants` contre les requêtes anonymes (401).
+  - Refus d'accès avec code 403 Forbidden lorsqu'un token étudiant tente d'accéder aux fonctions admin.
+  - Validation des contraintes de schéma Zod (rejet des prénoms manquants ou matricules trop courts).
+- **tests/document.test.js** :
+  - Rejet des téléversements de documents sans fichier joint (400).
+  - Rejet des extensions non autorisées (fichiers `.js` ou autres formats non-PDF).
 
 ---
 
-## 15. Contribuer au projet
+## 15. Glossaire
 
-Ce projet est open source et accepte les contributions externes. Le dépôt officiel est protégé : toute modification passe par un fork et une pull request, aucun push direct sur `main` n'est autorisé.
+- **BTS** : Brevet de Technicien Supérieur (cycle de formation en 2 ans).
+- **DUT** : Diplôme Universitaire de Technologie (cycle de formation en 2 ans).
+- **LICENCE** : Licence Technologique / Professionnelle (cycle de formation en 3 ans).
+- **Filière** : Département d'enseignement de l'IUT (ex : Génie Informatique, Génie Biologique).
+- **Parcours** : Option de spécialisation au sein d'une filière (ex : Génie Logiciel, Réseaux et Télécommunications).
+- **UE** : Unité d'Enseignement ou Matière académique.
+- **CC** : Contrôle Continu (évaluations continues comptant pour 30% de la moyenne).
+- **TP** : Travaux Pratiques (évaluations pratiques comptant pour 20% de la moyenne).
+- **Synthèse** : Épreuve finale semestrielle comptant pour 50% de la moyenne d'UE.
+- **EDT** : Emploi du Temps hebdomadaire diffusé sous format PDF.
+- **RBAC** : Role-Based Access Control (contrôle des accès basé sur les rôles).
+- **JWT** : JSON Web Token (jeton d'authentification cryptographiquement signé).
+- **SPA** : Single Page Application (application web à page unique).
 
-La procédure complète (fork, branche, tests, pull request) est décrite dans le fichier `CONTRIBUTING.md` à la racine du dépôt.
+---
 
-Dépôt : https://github.com/Yokomi-YBJ/mon-iut
+## 16. Licence & Contributions
 
-## 16. Licence
-
-Ce projet est distribué sous licence MIT. Le texte complet se trouve dans le fichier `LICENSE` à la racine du dépôt. En résumé, chacun est libre d'utiliser, modifier, distribuer ce code, y compris à des fins commerciales, à condition de conserver la mention de copyright et la licence dans les copies du logiciel.
+Le projet **Mon IUT** est distribué sous licence MIT.
+Pour contribuer au projet, consultez le document [CONTRIBUTING.md](file:///home/yokomi/mon-iut/CONTRIBUTING.md) et référez-vous au descriptif de Pull Request dans [PULL_REQUEST.md](file:///home/yokomi/mon-iut/PULL_REQUEST.md).
